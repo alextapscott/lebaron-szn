@@ -403,9 +403,9 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
     geoBox.replaceChildren();
     const GK = 'lebaron-szn:google-key';
     let k = ''; try { k = localStorage.getItem(GK) || ''; } catch { /* */ }
-    geoBox.appendChild(el('div', '', k ? 'Real-looking city: Google 3D Tiles (G turns it on and off)' : 'Real-looking city: paste a Google Maps API key with the Map Tiles API on:'));
+    geoBox.appendChild(el('div', '', k ? 'Real-looking city: on (G switches it on and off)' : 'Real-looking city (Google 3D Tiles, free through Cesium ion): paste your Cesium ion token:'));
     const f = el('form'); f.style.cssText = 'display:flex;gap:4px;margin-top:4px';
-    const inp = el('input'); inp.type = 'password'; inp.placeholder = k ? '••••••• saved' : 'AIza…'; inp.autocomplete = 'off';
+    const inp = el('input'); inp.type = 'password'; inp.placeholder = k ? '••••••• saved' : 'eyJ…'; inp.autocomplete = 'off';
     inp.style.cssText = 'flex:1;min-width:0;background:#000;color:#fff;border:1px solid #6b4a2b;border-radius:4px;padding:3px 5px';
     inp.addEventListener('keydown', (e) => e.stopPropagation()); inp.addEventListener('keyup', (e) => e.stopPropagation());
     const b = el('button', '', k ? 'Forget' : 'Save'); b.type = 'submit';

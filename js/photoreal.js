@@ -3,7 +3,7 @@
 // stand in for the game's own ground, buildings, trees and street furniture, while the traffic, the pedestrians, the
 // LeBaron, the sky and the lights stay. The game still drives on its own (now invisible) streets; the tiles are lined up
 // with them through the city's own projection (js/city-config.js) and the ground height is matched under the car.
-// Needs the player's own Google Maps Platform API key with the Map Tiles API on (kept in this browser only). G toggles.
+// Needs the player's own free Cesium ion token (or a Google Maps Platform key), kept in this browser only. G toggles.
 // The tiles come from 3d-tiles-renderer (NASA-AMMOS, Apache-2.0), bundled in js/photoreal-tiles.mjs.
 
 const { THREE } = window.CITY;
@@ -51,7 +51,10 @@ function createPhotoreal({ scene, renderer, cameraSystem, controllerManager, toa
     loading = (async () => {
       const M = await import('./photoreal-tiles.mjs');
       const t = new M.TilesRenderer();
-      t.registerPlugin(new M.GoogleCloudAuthPlugin({ apiToken: key, autoRefreshToken: true }));
+      // a free Cesium ion token (a JWT, eyJ…) streams Google's tiles through Cesium ion (asset 2275207, no Google account
+      // needed); a Google Maps Platform key (AIza…) goes to Google directly
+      if (/^eyJ/.test(key)) t.registerPlugin(new M.CesiumIonAuthPlugin({ apiToken: key, assetId: '2275207', autoRefreshToken: true }));
+      else t.registerPlugin(new M.GoogleCloudAuthPlugin({ apiToken: key, autoRefreshToken: true }));
       const draco = new M.DRACOLoader().setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
       t.registerPlugin(new M.GLTFExtensionsPlugin({ dracoLoader: draco }));
       t.registerPlugin(new M.TileCompressionPlugin());
@@ -68,7 +71,7 @@ function createPhotoreal({ scene, renderer, cameraSystem, controllerManager, toa
       });
       t.addEventListener('load-error', (e) => {
         const msg = String(e?.error?.message || e?.error || '');
-        if (/403|401|API key|forbidden/i.test(msg)) { toast?.('Google said no to that API key: check the Map Tiles API is on for it'); disable(); }
+        if (/403|401|404|API key|forbidden|token/i.test(msg)) { toast?.(/^eyJ/.test(getKey()) ? 'Cesium ion refused that token: check Google Photorealistic 3D Tiles is in your ion assets' : 'Google refused that API key: check the Map Tiles API is on'); disable(); }
       });
       holder.add(t.group);
       tiles = t;
@@ -82,7 +85,7 @@ function createPhotoreal({ scene, renderer, cameraSystem, controllerManager, toa
     for (const ch of scene.children) if (ch.name && HIDE.test(ch.name)) ch.visible = v;
   }
   async function enable() {
-    if (!getKey()) { toast?.('Photorealistic mode needs a Google Maps API key: press K'); return; }
+    if (!getKey()) { toast?.('Photorealistic mode needs a free Cesium ion token: press K'); return; }
     const t = await load();
     if (!t) return;
     on = true; holder.visible = true; calibratedAt = null;
@@ -138,7 +141,7 @@ function createPhotoreal({ scene, renderer, cameraSystem, controllerManager, toa
       creditTimer = 2;
       const a = tiles.getAttributions?.() || [];
       const text = a.filter((x) => x.type === 'string').map((x) => x.value).join(' · ');
-      credit.textContent = `Google · ${text || 'Map data ©Google'}`;
+      credit.textContent = `Google Maps · ${text || 'Map data ©Google'}`;
       credit.style.display = '';
     }
   }

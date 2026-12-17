@@ -8,8 +8,8 @@ Anthropic API key, kept only in your browser) about the song on the radio, the w
 - `js/taxi.js`: fares, rides, meter and tips, and the passengers (Claude, browser speech, or a scripted cast)
 - `js/radio.js`: Lightfoot FM (Gordon Lightfoot's official uploads through YouTube's player), LeBaron FM (an original
   generative synth station) and Your Records (the player's own files)
-- `js/photoreal.js`: Photorealistic mode, Google's Photorealistic 3D Tiles in place of the game's own city (bring your own
-  Google Maps Platform key with the Map Tiles API); `js/photoreal-tiles.mjs` bundles 3d-tiles-renderer (NASA-AMMOS, Apache-2.0)
+- `js/photoreal.js`: Photorealistic mode, Google's Photorealistic 3D Tiles in place of the game's own city (free with a Cesium
+  ion Community token, which includes Google's tiles; a Google Maps Platform key works too); `js/photoreal-tiles.mjs` bundles 3d-tiles-renderer (NASA-AMMOS, Apache-2.0)
 
 Keys: W A S D drive · 5 chase · 7 behind the wheel · 8 dash cam · F GPS to a fare · T / Y talk · L radio · G photoreal · K help.
 
