@@ -17,11 +17,15 @@ const css = `
 #szn-radio .st{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#d9c08c;margin-bottom:5px;display:flex;justify-content:space-between}
 #szn-radio .hint{font-size:10px;color:#a08a6a;margin-top:5px}
 #szn-radio.off .lcd{color:#24452f;text-shadow:none}
+#szn-yt{position:fixed;right:14px;bottom:322px;z-index:60;width:212px;background:#0d0a08;border:1px solid #6b4a2b;border-radius:10px;padding:6px;display:none;
+  font:11px "Helvetica Neue",Arial,sans-serif;color:#d9c08c;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#szn-yt.show{display:block}
+#szn-yt .cap{margin-top:4px;display:flex;justify-content:space-between}
 #szn-drop{position:fixed;inset:0;z-index:80;background:rgba(20,12,6,.7);display:none;align-items:center;justify-content:center;
   color:#f4e3c1;font:600 22px "Helvetica Neue",Arial,sans-serif;border:4px dashed #d9c08c}
 `;
 
-const STATIONS = ['LeBaron FM', 'Your Records'];
+const STATIONS = ['LeBaron FM', 'Lightfoot FM', 'Your Records'];
 const FM_TRACKS = [
   { title: 'Night Shift on the Gardiner', bpm: 104, root: 45, scale: [0, 3, 7, 10, 12, 15], prog: [0, -4, -2, -5] },
   { title: 'Woodgrain Heart', bpm: 96, root: 48, scale: [0, 4, 7, 11, 12, 14], prog: [0, 5, -3, 2] },
@@ -47,7 +51,7 @@ function createRadio() {
       <button data-a="add" title="Load songs from your computer">+ Your music</button>
       <input type="range" min="0" max="1" step="0.05" value="0.7" title="Volume" style="width:60px">
     </div>
-    <div class="hint">L station · , . tracks · drop audio files anywhere to load them</div>`;
+    <div class="hint">L station (Lightfoot FM · LeBaron FM · Your Records) · , . tracks</div>`;
   document.body.appendChild(el);
   const drop = document.createElement('div');
   drop.id = 'szn-drop';
@@ -79,7 +83,10 @@ function createRadio() {
     mediaNode.connect(lo).connect(hi).connect(master);
     return ctx;
   }
-  function applyGain() { if (master) master.gain.setTargetAtTime(state.on ? state.volume * state.duck : 0, ctx.currentTime, 0.15); }
+  function applyGain() {
+    if (master) master.gain.setTargetAtTime(state.on ? state.volume * state.duck : 0, ctx.currentTime, 0.15);
+    try { yt?.setVolume?.(ytVolume()); } catch { /* */ }
+  }
 
   // ---------- LeBaron FM: a generative synth band ----------
   function startFM() {
@@ -149,6 +156,98 @@ function createRadio() {
     if (b) { b.gain.setTargetAtTime(0, ctx.currentTime, 0.05); setTimeout(() => b.disconnect(), 600); }
   }
 
+  // ---------- Lightfoot FM: Gordon Lightfoot's official uploads, played by YouTube's own player ----------
+  // (the licensed way to play his recordings on a web page: YouTube's embed, shown on screen as YouTube requires.
+  // Gord's Gold is RHINO's official full-album video; Vol. II is the official album on YouTube Music)
+  const GORDS_GOLD = [
+    ["I'm Not Sayin' / Ribbon of Darkness", 184], ["Song for a Winter's Night", 183], ['Canadian Railroad Trilogy', 426],
+    ['Softly', 160], ["For Lovin' Me / Did She Mention My Name", 210], ['Affair on 8th Avenue', 229], ['Steel Rail Blues', 170],
+    ['Wherefore and Why', 169], ['Bitter Green', 167], ['Early Morning Rain', 199], ['Minstrel of the Dawn', 208], ['Sundown', 214],
+    ['Beautiful', 203], ['Summer Side of Life', 245], ['Rainy Day People', 169], ['Cotton Jenny', 205], ['Don Quixote', 220],
+    ['Circle of Steel', 169], ["Old Dan's Records", 184], ['If You Could Read My Mind', 229], ['Cold on the Shoulder', 200]
+  ];
+  const LF_SOURCES = [
+    { album: "Gord's Gold", videoId: 'kqA-RLkHLlk' },
+    { album: "Gord's Gold, Vol. II", list: 'OLAK5uy_kI3NyQUBZAgzlcfJafszyKJsrIGIYXoig' }
+  ];
+  const ytBox = document.createElement('div');
+  ytBox.id = 'szn-yt';
+  ytBox.innerHTML = '<div class="pl"></div><div class="cap"><span>Lightfoot FM</span><span>via YouTube</span></div>';
+  document.body.appendChild(ytBox);
+  let yt = null, ytReady = null, lfSource = 0, lfTitle = '';
+  function loadYT() {
+    if (ytReady) return ytReady;
+    ytReady = new Promise((res) => {
+      if (window.YT?.Player) { res(); return; }
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { prev?.(); res(); };
+      const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(sc);
+    });
+    return ytReady;
+  }
+  const ytVolume = () => Math.round(state.volume * state.duck * 100);
+  function gordsGoldTrack(t) {
+    let acc = 0;
+    for (const [title, d] of GORDS_GOLD) { if (t < acc + d) return title; acc += d; }
+    return "Gord's Gold";
+  }
+  async function startLF() {
+    ytBox.classList.add('show');
+    lcd('Tuning in…');
+    try { await loadYT(); } catch { lcd('YouTube could not load'); return; }
+    if (state.station !== 1 || !state.on) return;
+    const src = LF_SOURCES[lfSource % LF_SOURCES.length];
+    const vars = { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 };
+    if (src.list) { vars.listType = 'playlist'; vars.list = src.list; }
+    if (yt) {
+      if (src.list) yt.loadPlaylist({ listType: 'playlist', list: src.list }); else yt.loadVideoById(src.videoId);
+      yt.setVolume(ytVolume());
+      return;
+    }
+    const holder = document.createElement('div');
+    ytBox.querySelector('.pl').replaceChildren(holder);
+    yt = new window.YT.Player(holder, {
+      width: 200, height: 200, videoId: src.videoId, playerVars: vars,
+      events: {
+        onReady: (e) => { e.target.setVolume(ytVolume()); e.target.playVideo(); },
+        onStateChange: (e) => {
+          if (e.data === window.YT.PlayerState.PLAYING) { lfTitle = ''; render(); notify(); }
+          if (e.data === window.YT.PlayerState.ENDED && !LF_SOURCES[lfSource % LF_SOURCES.length].list) { lfSource++; startLF(); }
+        },
+        onError: () => { lfSource++; if (state.station === 1 && state.on) setTimeout(startLF, 800); }
+      }
+    });
+  }
+  function stopLF() { try { yt?.pauseVideo(); } catch { /* */ } ytBox.classList.remove('show'); }
+  function lfNow() {
+    const src = LF_SOURCES[lfSource % LF_SOURCES.length];
+    let title = src.album;
+    try {
+      if (src.list) title = (yt?.getVideoData?.().title || src.album).replace(/^Gordon Lightfoot\s*[-–]\s*/i, '');
+      else if (yt?.getCurrentTime) title = gordsGoldTrack(yt.getCurrentTime());
+    } catch { /* */ }
+    return title;
+  }
+  // the LCD and the passengers follow the song as Gord's Gold plays through
+  setInterval(() => {
+    if (!state.on || state.station !== 1) return;
+    const t = lfNow();
+    if (t !== lfTitle) { lfTitle = t; render(); notify(); }
+  }, 2000);
+  function nextLF(d) {
+    const src = LF_SOURCES[lfSource % LF_SOURCES.length];
+    try {
+      if (src.list) { d > 0 ? yt.nextVideo() : yt.previousVideo(); return; }
+      const t = yt.getCurrentTime(); let acc = 0;
+      for (const [, dur] of GORDS_GOLD) {
+        if (d > 0 && acc > t + 1) { yt.seekTo(acc, true); return; }
+        if (d < 0 && acc + dur > t - 3) { yt.seekTo(Math.max(0, acc - (t - acc < 3 ? 0 : 0)), true); return; }
+        acc += dur;
+      }
+      lfSource++; startLF();
+    } catch { /* */ }
+  }
+
   // ---------- Your Records ----------
   const parseName = (name) => {
     const base = name.replace(/\.[a-z0-9]+$/i, '').replace(/^\d+[\s._-]+/, '').replace(/_/g, ' ').trim();
@@ -193,7 +292,7 @@ function createRadio() {
     for (const r of list) if (!state.records.some((x) => x.name === r.name)) state.records.push(r);
     saveRecords(list);
     ensureCtx(); ctx.resume();
-    state.station = 1; state.recIndex = state.records.length - list.length;
+    state.station = 2; state.recIndex = state.records.length - list.length;
     if (!state.on) state.on = true;
     tune();
   }
@@ -202,18 +301,20 @@ function createRadio() {
   function tune() {
     if (!ensureCtx()) return;
     ctx.resume();
-    stopFM(); stopRecord();
-    if (state.on) state.station === 0 ? startFM() : playRecord();
+    stopFM(); stopRecord(); if (!(state.on && state.station === 1)) stopLF();
+    if (state.on) state.station === 0 ? startFM() : state.station === 1 ? startLF() : playRecord();
     applyGain(); render(); notify();
   }
-  function power() { // off -> FM -> Records -> off
-    if (!state.on) { state.on = true; state.station = 0; }
-    else if (state.station === 0) state.station = 1;
+  function power() { // off -> Lightfoot FM -> LeBaron FM -> Your Records -> off
+    if (!state.on) { state.on = true; state.station = 1; }
+    else if (state.station === 1) state.station = 0;
+    else if (state.station === 0) state.station = 2;
     else state.on = false;
     tune();
   }
   function nextTrack(d = 1) {
     if (!state.on) return;
+    if (state.station === 1) { nextLF(d); return; }
     if (state.station === 0) { state.fmIndex = (state.fmIndex + d + FM_TRACKS.length) % FM_TRACKS.length; }
     else if (state.records.length) state.recIndex = (state.recIndex + d + state.records.length) % state.records.length;
     tune();
@@ -221,6 +322,7 @@ function createRadio() {
   function nowPlaying() {
     if (!state.on) return null;
     if (state.station === 0) return { station: 'LeBaron FM (a made-up synth station)', artist: FM_ARTIST, title: FM_TRACKS[state.fmIndex % FM_TRACKS.length].title, own: false };
+    if (state.station === 1) return { station: `Lightfoot FM (${LF_SOURCES[lfSource % LF_SOURCES.length].album})`, artist: 'Gordon Lightfoot', title: lfNow(), own: false };
     const r = state.records[state.recIndex % (state.records.length || 1)];
     return r ? { station: "the driver's own records", artist: r.artist, title: r.title, own: true } : null;
   }
@@ -229,7 +331,7 @@ function createRadio() {
   function render() {
     el.classList.toggle('off', !state.on);
     $('.sn').textContent = state.on ? STATIONS[state.station] : 'Radio';
-    $('.pw').textContent = state.on ? (state.station === 1 ? `${state.records.length} song${state.records.length === 1 ? '' : 's'}` : 'FM 88.6') : 'OFF';
+    $('.pw').textContent = state.on ? (state.station === 2 ? `${state.records.length} song${state.records.length === 1 ? '' : 's'}` : state.station === 1 ? 'FM 101.1' : 'FM 88.6') : 'OFF';
     lcd(state.on ? describe() || '…' : 'Press L to turn the radio on');
   }
   function notify() { const n = nowPlaying(); for (const f of state.listeners) try { f(n); } catch { /* */ } }

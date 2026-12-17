@@ -517,7 +517,9 @@ async function initApp() {
   // it (the cars' and people's logic, the parked cars, the road works, the crossing signals, the streetcars, the buses, the rail
   // corridor, the road paint) are built a few milliseconds a frame once the first frame is drawn (js/late-build.js, buildTrafficAndTransit
   // below, docs/start-up-load.md): none of it is in the first picture. ?late=0 builds it here, before the first frame, as it was.
-  const lateOn = new URLSearchParams(location.search).get('late') !== '0';
+  // LeBaron SZN: traffic, transit and the rest are built before play starts (?late=1: in slices after the first frame, as
+  // Slop Toronto does, which on a slower machine can leave the streets empty for minutes)
+  const lateOn = new URLSearchParams(location.search).get('late') === '1';
   let lateFrameMs = 0; // (an average of the last frames' interval, ms: the late build's slice shrinks as it nears 48)
   const late = window.CITY.createLateBuild({ slowMs: 10, budgetMs: 8 });
   let trafficHour = null, trafficListener = null;
@@ -1687,6 +1689,9 @@ async function initApp() {
   const taxiGame = window.CITY.createTaxiGame?.({ scene, controllerManager, cameraSystem, tourGuide, toast,
     weatherReading: () => liveSky.weather?.reading || null });
   window.CITY.taxiGame = taxiGame;
+  // LeBaron SZN: Google's Photorealistic 3D Tiles in place of the game's own city (js/photoreal.js; G, or the K card)
+  const photoreal = window.CITY.createPhotoreal?.({ scene, renderer, cameraSystem, controllerManager, toast });
+  window.CITY.photoreal = photoreal;
 
   function updateInputAvailability() {
     const blocked = !!window.CITY.uiOverlay;
@@ -2292,7 +2297,7 @@ async function initApp() {
     if (skyClouds) skyClouds.update(holding ? 0 : dt);
     precipitation.update(subwayRide.inside || (rideSession.active && cameraSystem.activePresetId === 'pov'));
     if (!holding) {
-      mapSystem.update(); tourGuide.update(dt, elapsed); taxiGame?.update(dt); renderCarCondition(); cityAudio.update(dt, elapsed);
+      mapSystem.update(); tourGuide.update(dt, elapsed); taxiGame?.update(dt); photoreal?.update(dt); renderCarCondition(); cityAudio.update(dt, elapsed);
     }
     if (warmedUp) updateSceneCulling(cameraSystem.camera.position); // the warm-up frame draws every chunk
     if (warmedUp) cityBlocks.updateMassingTiers(cameraSystem.camera); // (?massing=1: each 500 m cell's distance tier)

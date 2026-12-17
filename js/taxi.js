@@ -363,7 +363,7 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
   const help = el('div'); help.id = 'szn-help';
   help.innerHTML = `<span class="x">✕</span><b>LeBaron SZN</b><br>Drive to a <b>yellow beacon</b> and stop beside the fare.<br>
     <b>F</b> GPS to the nearest fare · <b>T</b> talk (type) · <b>Y</b> talk (voice)<br><b>V</b> / <b>5</b> chase · <b>7</b> behind the wheel · <b>8</b> dash cam<br>
-    <b>L</b> radio · <b>,</b> <b>.</b> tracks · <b>R</b> back on the road · <b>K</b> this card
+    <b>L</b> radio · <b>,</b> <b>.</b> tracks · <b>G</b> real-looking city · <b>R</b> back on the road · <b>K</b> this card
     <div class="ai" style="margin-top:6px;border-top:1px solid #6b4a2b;padding-top:6px"></div>`;
   help.querySelector('.x').onclick = () => { help.remove(); try { localStorage.setItem('lebaron-szn:help', '0'); } catch { /* */ } };
   try { if (localStorage.getItem('lebaron-szn:help') !== '0') document.body.appendChild(help); } catch { document.body.appendChild(help); }
@@ -396,6 +396,34 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
     aiBox.appendChild(f);
   }
   renderAI();
+  // Photorealistic Toronto: Google's 3D Tiles, with the player's own Google Maps Platform key (js/photoreal.js)
+  const geoBox = el('div'); geoBox.style.cssText = 'margin-top:6px;border-top:1px solid #6b4a2b;padding-top:6px';
+  help.appendChild(geoBox);
+  function renderGeo() {
+    geoBox.replaceChildren();
+    const GK = 'lebaron-szn:google-key';
+    let k = ''; try { k = localStorage.getItem(GK) || ''; } catch { /* */ }
+    geoBox.appendChild(el('div', '', k ? 'Real-looking city: Google 3D Tiles (G turns it on and off)' : 'Real-looking city: paste a Google Maps API key with the Map Tiles API on:'));
+    const f = el('form'); f.style.cssText = 'display:flex;gap:4px;margin-top:4px';
+    const inp = el('input'); inp.type = 'password'; inp.placeholder = k ? '••••••• saved' : 'AIza…'; inp.autocomplete = 'off';
+    inp.style.cssText = 'flex:1;min-width:0;background:#000;color:#fff;border:1px solid #6b4a2b;border-radius:4px;padding:3px 5px';
+    inp.addEventListener('keydown', (e) => e.stopPropagation()); inp.addEventListener('keyup', (e) => e.stopPropagation());
+    const b = el('button', '', k ? 'Forget' : 'Save'); b.type = 'submit';
+    b.style.cssText = 'background:#f2c94c;border:0;border-radius:4px;padding:3px 8px;cursor:pointer;font-weight:700';
+    f.append(inp, b);
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = inp.value.trim();
+      try {
+        if (k && !v) { localStorage.removeItem(GK); window.CITY.photoreal?.disable(); }
+        else if (v) { localStorage.setItem(GK, v); setTimeout(() => window.CITY.photoreal?.enable(), 0); }
+      } catch { /* */ }
+      inp.value = '';
+      renderGeo();
+    });
+    geoBox.appendChild(f);
+  }
+  renderGeo();
 
   const talk = el('div'); talk.id = 'szn-talk';
   const who = el('div', 'who'); const whoName = el('span'); const whoBio = el('small'); who.append(whoName, whoBio);
@@ -441,6 +469,24 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
 
   const car = () => controllerManager.entities?.car || null;
   const inCar = () => controllerManager.activeMode === 'car';
+
+  // The driver: a guy in sunglasses behind the wheel (hidden in the behind-the-wheel view, where you are him)
+  let driver = null;
+  function seatDriver() {
+    const c = car();
+    if (!c || driver || !c.chassisPivot) return;
+    const f = makeFigure(0.4242);
+    sitFigure(f);
+    for (const a of f.arms) { a.rotation.x = -1.15; a.rotation.z = 0; }
+    f.arms[0].rotation.z = -0.25; f.arms[1].rotation.z = 0.25;
+    const shades = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 0.03), new THREE.MeshStandardMaterial({ color: 0x050505, metalness: 0.6, roughness: 0.15 }));
+    shades.position.set(0, 1.635, 0.105); f.group.add(shades);
+    const seat = new THREE.Group();
+    seat.position.set(0.37, 0.78, -0.16);
+    seat.add(f.group);
+    c.chassisPivot.add(seat);
+    driver = seat;
+  }
 
   // ------------------------------------------------------------ fares waiting
   const waiting = [];
@@ -692,6 +738,8 @@ Return JSON: {"line": string, "mood": number 0-10, "replies": ["three short, var
   function update(dt) {
     const c = car();
     if (!c || !(dt > 0)) return;
+    seatDriver();
+    if (driver) driver.visible = inCar() && cameraSystem?.activePresetId !== 'pov';
     const t = performance.now() / 1000;
     // waiting fares: keep three around the driver, drop far ones, wave, pulse the rings
     spawnTimer -= dt;

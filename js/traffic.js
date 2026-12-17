@@ -910,7 +910,8 @@ function* createTrafficSystemSteps(scene, sidewalks, obstacles, pedestrian = {})
         edgeWeights.push((w += cars + 1e-4));
       }
     }
-    carTarget = Math.round(clamp(held, MIN_CARS, NUM_CARS));
+    // LeBaron SZN: busier than the City's counts, the way an open-world game keeps the streets round the player full
+    carTarget = Math.round(clamp(held * 2.5, Math.min(NUM_CARS, 45), NUM_CARS));
     for (const n of nodes) {
       const dx = n.x - focusX, dz = n.z - focusZ;
       if (n.signal && dx * dx + dz * dz < NEAR_RADIUS * NEAR_RADIUS) nearSignals.push(n);
@@ -945,7 +946,7 @@ function* createTrafficSystemSteps(scene, sidewalks, obstacles, pedestrian = {})
       crossingWeights.push((pw += v));
     }
     // (the 8 peak hours' crossings at the junctions around: 60 000 or more downtown fill the whole crowd)
-    pedTarget = Math.round(clamp(NUM_PEDS * pedLevel * Math.min(1, 0.25 + peds / 80000), Math.min(NUM_PEDS, 30), NUM_PEDS));
+    pedTarget = Math.round(clamp(NUM_PEDS * pedLevel * Math.min(1, 0.6 + peds / 40000), Math.min(NUM_PEDS, 80), NUM_PEDS));
     if (pedestrian.fullCrowd) pedTarget = NUM_PEDS; // (?pedfull=1, debug: every walker placed, so captures have comparable crowds)
   }
   const pickWeighted = (cum) => {
