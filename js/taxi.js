@@ -512,11 +512,48 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
         seat.worldToLocal(hip);
         r.position.x -= hip.x; r.position.z -= hip.z; r.position.y += 0.66 - hip.y;
         r.updateMatrixWorld(true);
-        if (!root) { root = r; bones = b; } else addShades(r, b);
+        if (!root) { root = r; bones = b; gripWheel(r, b, seat); } else addShades(r, b);
       }
       avatar = { root, bones, beard: null, face: null };
       seat.remove(standIn);
     }).catch((e) => console.warn('driver avatar', e));
+  }
+  // Hands on the rim at ten and two: a two-bone solve per arm (shoulder, elbow, hand), elbows dropped and out.
+  // The wheel's centre and tilt are js/lebaron.js's, in the car's frame; the seat sits at (0.37, 0, -0.2) in it
+  function gripWheel(root, bones, seat) {
+    const W = { x: 0.37, y: 0.79, z: 0.34, r: 0.185, tilt: 0.55 };
+    const aim = (bone, target) => {
+      const child = bone.children.find((c) => c.isBone);
+      if (!child) return;
+      root.updateMatrixWorld(true);
+      const a = new THREE.Vector3(), b = new THREE.Vector3(); bone.getWorldPosition(a); child.getWorldPosition(b);
+      const q = new THREE.Quaternion().setFromUnitVectors(b.sub(a).normalize(), target.clone().sub(a).normalize());
+      const wq = new THREE.Quaternion(), pq = new THREE.Quaternion();
+      bone.getWorldQuaternion(wq); bone.parent.getWorldQuaternion(pq);
+      bone.quaternion.copy(pq.invert().multiply(q.multiply(wq)));
+      root.updateMatrixWorld(true);
+    };
+    for (const [k, side] of [['L', 1], ['R', -1]]) {
+      const up = bones[`${k}_UpperArm`], fore = bones[`${k}_Forearm`], hand = bones[`${k}_Hand`];
+      if (!up || !fore || !hand) continue;
+      // the rim point at 10 or 2 o'clock, in the car's frame, then the world's
+      const ang = side > 0 ? Math.PI * 0.8 : Math.PI * 0.2; // (+x is the driver's left: 10 o'clock on that side)
+      const lx = Math.cos(ang) * W.r * -1, ly = Math.sin(ang) * W.r;
+      const p = new THREE.Vector3(W.x + lx, W.y + ly * Math.cos(W.tilt), W.z + ly * Math.sin(W.tilt) - 0.02);
+      const T = seat.parent.localToWorld(p);
+      root.updateMatrixWorld(true);
+      const S = new THREE.Vector3(), E0 = new THREE.Vector3(), H0 = new THREE.Vector3();
+      up.getWorldPosition(S); fore.getWorldPosition(E0); hand.getWorldPosition(H0);
+      const la = S.distanceTo(E0), lb = E0.distanceTo(H0);
+      const toT = T.clone().sub(S); const d = Math.min(toT.length(), la + lb - 1e-3); const dir = toT.normalize();
+      // bend: down and outward, in the world (the car's up is near enough the world's for a parked pose)
+      const pole = new THREE.Vector3(0, -1, 0).add(seat.parent.localToWorld(new THREE.Vector3(side * 0.6, 0, 0)).sub(seat.parent.localToWorld(new THREE.Vector3())));
+      const perp = pole.sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
+      const x = (la * la - lb * lb + d * d) / (2 * d), h = Math.sqrt(Math.max(0, la * la - x * x));
+      const E = S.clone().add(dir.clone().multiplyScalar(x)).add(perp.multiplyScalar(h));
+      aim(up, E);
+      aim(fore, T);
+    }
   }
   // Turn each limb bone, parent first, to point along a direction in the avatar's own frame (it faces +z, T-pose)
   function poseSeated(root) {
