@@ -83,7 +83,7 @@ function makeFigure(seed = Math.random()) {
     g.add(arm); arms.push(arm);
   }
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return { group: g, arms, legs, head };
+  return { group: g, arms, legs, head, mats: { skin, shirt, pants, hair } };
 }
 function sitFigure(f) {
   for (const l of f.legs) { l.rotation.x = -Math.PI / 2; l.position.set(l.position.x, 0.08, 0.28); }
@@ -481,6 +481,22 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
     f.arms[0].rotation.z = -0.25; f.arms[1].rotation.z = 0.25;
     const shades = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 0.03), new THREE.MeshStandardMaterial({ color: 0x050505, metalness: 0.6, roughness: 0.15 }));
     shades.position.set(0, 1.635, 0.105); f.group.add(shades);
+    // a jean jacket over a white T-shirt, jeans, dark hair and a dark beard
+    f.mats.shirt.color.set(0x4a6d99); f.mats.shirt.roughness = 0.95; // denim jacket (torso & sleeves)
+    f.mats.pants.color.set(0x2c456d); // jeans
+    f.mats.hair.color.set(0x1c140e);
+    f.mats.skin.color.set(0xe3b58f);
+    const tee = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.02), new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.9 }));
+    tee.position.set(0, 1.22, 0.185); f.group.add(tee); // the T-shirt showing down the open jacket
+    for (const sx of [1, -1]) { // the jacket's collar
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.03), f.mats.shirt);
+      col.position.set(sx * 0.1, 1.47, 0.16); col.rotation.z = sx * 0.5; f.group.add(col);
+    }
+    const beard = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 10, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48),
+      new THREE.MeshStandardMaterial({ color: 0x1c140e, roughness: 1 }));
+    beard.position.set(0, 1.625, 0.012); beard.scale.set(1.02, 1.05, 1.06); f.group.add(beard);
+    const mo = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.016, 0.02), beard.material);
+    mo.position.set(0, 1.585, 0.11); f.group.add(mo); // moustache
     const seat = new THREE.Group();
     seat.position.set(0.37, 0.78, -0.16);
     seat.add(f.group);
