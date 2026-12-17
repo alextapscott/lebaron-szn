@@ -470,8 +470,8 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
   const car = () => controllerManager.entities?.car || null;
   const inCar = () => controllerManager.activeMode === 'car';
 
-  // The driver: a Microsoft Rocketbox avatar (the engine's own pedestrians, MIT) in a dark denim jacket over a white
-  // T-shirt and jeans, given a dark beard and posed at the wheel. A simple stand-in sits there until his file loads.
+  // The driver: a Microsoft Rocketbox avatar (the engine's own pedestrians, MIT) in a navy jacket and white shirt, given
+  // a dark beard and sunglasses and posed at the wheel. A simple stand-in sits there until his file loads.
   // Hidden in the behind-the-wheel view, where you are him.
   let driver = null;
   function seatDriver() {
@@ -493,22 +493,28 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
     if (!A?.GLTFLoader || !renderer) return;
     const loader = new A.GLTFLoader().setMeshoptDecoder(A.MeshoptDecoder);
     loader.setKTX2Loader(new A.KTX2Loader().detectSupport(renderer));
-    loader.loadAsync('./assets/people/rocketbox/male-adult-12_lod2.glb').then((gltf) => {
-      const root = gltf.scene;
-      root.traverse((o) => {
-        if (o.isSkinnedMesh) { o.geometry.morphAttributes = {}; o.morphTargetInfluences = undefined; o.frustumCulled = false; }
-        if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
-      });
-      const box = new THREE.Box3().setFromObject(root);
-      root.scale.setScalar(1.78 / Math.max(0.5, box.max.y - box.min.y));
-      seat.add(root);
-      const bones = poseSeated(root);
-      addBeard(root, bones);
-      // put his hips on the seat, sunk a little into the cushion
-      root.updateMatrixWorld(true);
-      const hip = new THREE.Vector3(); bones.Pelvis.getWorldPosition(hip);
-      seat.worldToLocal(hip);
-      root.position.x -= hip.x; root.position.z -= hip.z; root.position.y += 0.66 - hip.y;
+    // the jean jacket, white T-shirt & jeans of one Rocketbox avatar (male-adult-12) with the head of another
+    // (business-male-02): both on the same Bip01 skeleton, posed alike, each showing only its part
+    Promise.all(['male-adult-12', 'business-male-02'].map((id) => loader.loadAsync(`./assets/people/rocketbox/${id}_lod2.glb`))).then(([bodyG, headG]) => {
+      let bones = null, root = null;
+      for (const [g, keep] of [[bodyG, /body/i], [headG, /head|opacity/i]]) {
+        const r = g.scene;
+        r.traverse((o) => {
+          if (o.isSkinnedMesh) { o.geometry.morphAttributes = {}; o.morphTargetInfluences = undefined; o.frustumCulled = false; }
+          if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.visible = keep.test(o.material?.name || ''); }
+        });
+        const box = new THREE.Box3().setFromObject(r);
+        r.scale.setScalar(1.78 / Math.max(0.5, box.max.y - box.min.y));
+        seat.add(r);
+        const b = poseSeated(r);
+        r.updateMatrixWorld(true);
+        const hip = new THREE.Vector3(); b.Pelvis.getWorldPosition(hip);
+        seat.worldToLocal(hip);
+        r.position.x -= hip.x; r.position.z -= hip.z; r.position.y += 0.66 - hip.y;
+        r.updateMatrixWorld(true);
+        if (!root) { root = r; bones = b; } else addShades(r, b);
+      }
+      avatar = { root, bones, beard: null, face: null };
       seat.remove(standIn);
     }).catch((e) => console.warn('driver avatar', e));
   }
@@ -543,23 +549,76 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
     root.updateMatrixWorld(true);
     return bones;
   }
+  // Your face on the driver: a photo (cropped to the face, with a soft oval edge) on a curved patch over his face
+  const FACE_STORE = 'lebaron-szn:face';
+  let avatar = null;
+  function setDriverFace(url) {
+    if (!avatar) return false;
+    const { root, bones } = avatar;
+    if (avatar.face) { avatar.face.parent?.remove(avatar.face); avatar.face = null; }
+    if (!url) { if (avatar.beard) avatar.beard.visible = true; return true; }
+    const tex = new THREE.TextureLoader().load(url);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.04, roughness: 0.75 });
+    // the front of a squashed sphere, a little bigger than his head: u runs across the face, v up it
+    const geo = new THREE.SphereGeometry(0.105, 32, 24, Math.PI * 0.2, Math.PI * 0.6, Math.PI * 0.12, Math.PI * 0.78);
+    const patch = new THREE.Mesh(geo, mat);
+    patch.scale.set(0.95, 1.3, 1.05);
+    const s = 1 / root.scale.x;
+    const g = new THREE.Group(); g.add(patch); g.scale.setScalar(s);
+    root.updateMatrixWorld(true);
+    const hp = new THREE.Vector3(); bones.Head.getWorldPosition(hp);
+    g.position.copy(root.worldToLocal(hp)).add(new THREE.Vector3(0, 0.1 * s, 0.018 * s));
+    root.add(g);
+    avatar.face = g;
+    if (avatar.beard) avatar.beard.visible = false;
+    try { localStorage.setItem(FACE_STORE, url); } catch { /* too big for storage: it shows this visit only */ }
+    return true;
+  }
+  // Black wraparound sunglasses on the head bone
+  function addShades(root, bones) {
+    const head = bones.Head;
+    if (!head) return;
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x050608, metalness: 0.7, roughness: 0.08 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.4 });
+    const g = new THREE.Group();
+    for (const sx of [1, -1]) {
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.006, 20), glassMat);
+      lens.rotation.x = Math.PI / 2; lens.scale.set(1.25, 1, 0.85); lens.position.set(sx * 0.033, 0, 0); g.add(lens);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.006, 0.1), frameMat);
+      arm.position.set(sx * 0.068, 0.004, -0.045); g.add(arm);
+    }
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.005, 0.005), frameMat); g.add(bridge);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.007, 0.007), frameMat); top.position.y = 0.019; g.add(top);
+    const s = 1 / root.scale.x;
+    root.updateMatrixWorld(true);
+    const hp = new THREE.Vector3(); head.getWorldPosition(hp);
+    g.scale.setScalar(s);
+    g.position.copy(root.worldToLocal(hp)).add(new THREE.Vector3(0, 0.118 * s, 0.098 * s));
+    root.add(g);
+  }
   function addBeard(root, bones) {
     const head = bones.Head;
     if (!head) return;
-    const mat = new THREE.MeshStandardMaterial({ color: 0x160f0a, roughness: 1 });
+    const mat = new THREE.MeshStandardMaterial({ color: 0x1b130d, roughness: 1 });
     const g = new THREE.Group();
     const s = 1 / root.scale.x;
-    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.088, 24, 14, Math.PI * 0.04, Math.PI * 0.92, Math.PI * 0.6, Math.PI * 0.36), mat);
-    jaw.scale.set(1.04, 1.25, 1.12);
-    g.add(jaw);
-    const mo = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.012, 0.015), mat);
-    mo.position.set(0, -0.03, 0.094);
-    g.add(mo);
+    // a full dark beard round the chin and jaw, and a moustache over the mouth (in metres from the head bone, which
+    // sits about at the chin; the face looks +z)
+    const chin = new THREE.Mesh(new THREE.SphereGeometry(0.056, 24, 16), mat);
+    chin.scale.set(1.28, 0.82, 0.62); chin.position.set(0, -0.055, 0.072); g.add(chin);
+    for (const sx of [1, -1]) { // along the jaw toward the ears
+      const jawl = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.05, 4, 10), mat);
+      jawl.position.set(sx * 0.052, -0.035, 0.045); jawl.rotation.set(0.3, sx * 0.5, sx * 0.55); g.add(jawl);
+    }
+    const mo = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.045, 4, 10), mat);
+    mo.rotation.z = Math.PI / 2; mo.position.set(0, -0.022, 0.098); g.add(mo);
     root.updateMatrixWorld(true);
     const hp = new THREE.Vector3(); head.getWorldPosition(hp);
     g.scale.setScalar(s);
     g.position.copy(root.worldToLocal(hp)).add(new THREE.Vector3(0, 0.075 * s, 0.008 * s));
     root.add(g);
+    return g;
   }
 
   // ------------------------------------------------------------ fares waiting
@@ -886,7 +945,17 @@ Return JSON: {"line": string, "mood": number 0-10, "replies": ["three short, var
     }
   }
 
-  const game = { update, car, weatherReading, get ride() { return ride; }, get waiting() { return waiting; }, get nav() { return tourGuide?.navigation; } };
+  function spawnFareAt(x, z, faceX = 0, faceZ = 1) {
+    const y = (window.CITY.terrainHeightAt?.(x, z) ?? 0) || 0;
+    const fig = makeFigure(Math.random());
+    fig.group.position.set(x, y, z); fig.group.rotation.y = Math.atan2(faceX, faceZ);
+    const beacon = makeBeacon(); beacon.position.set(x, y, z);
+    scene.add(fig.group, beacon);
+    const f = { x, z, roadX: x, roadZ: z, street: '', faceX, faceZ, y, fig, beacon, seed: Math.random(), born: performance.now() };
+    waiting.push(f);
+    return f;
+  }
+  const game = { update, car, weatherReading, setDriverFace, spawnFareAt, get ride() { return ride; }, get waiting() { return waiting; }, get nav() { return tourGuide?.navigation; } };
   return game;
 }
 
