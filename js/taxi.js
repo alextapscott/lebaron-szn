@@ -470,38 +470,96 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
   const car = () => controllerManager.entities?.car || null;
   const inCar = () => controllerManager.activeMode === 'car';
 
-  // The driver: a guy in sunglasses behind the wheel (hidden in the behind-the-wheel view, where you are him)
+  // The driver: a Microsoft Rocketbox avatar (the engine's own pedestrians, MIT) in a dark denim jacket over a white
+  // T-shirt and jeans, given a dark beard and posed at the wheel. A simple stand-in sits there until his file loads.
+  // Hidden in the behind-the-wheel view, where you are him.
   let driver = null;
   function seatDriver() {
     const c = car();
     if (!c || driver || !c.chassisPivot) return;
-    const f = makeFigure(0.4242);
-    sitFigure(f);
-    for (const a of f.arms) { a.rotation.x = -1.15; a.rotation.z = 0; }
-    f.arms[0].rotation.z = -0.25; f.arms[1].rotation.z = 0.25;
-    const shades = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 0.03), new THREE.MeshStandardMaterial({ color: 0x050505, metalness: 0.6, roughness: 0.15 }));
-    shades.position.set(0, 1.635, 0.105); f.group.add(shades);
-    // a jean jacket over a white T-shirt, jeans, dark hair and a dark beard
-    f.mats.shirt.color.set(0x4a6d99); f.mats.shirt.roughness = 0.95; // denim jacket (torso & sleeves)
-    f.mats.pants.color.set(0x2c456d); // jeans
-    f.mats.hair.color.set(0x1c140e);
-    f.mats.skin.color.set(0xe3b58f);
-    const tee = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.02), new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.9 }));
-    tee.position.set(0, 1.22, 0.185); f.group.add(tee); // the T-shirt showing down the open jacket
-    for (const sx of [1, -1]) { // the jacket's collar
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.03), f.mats.shirt);
-      col.position.set(sx * 0.1, 1.47, 0.16); col.rotation.z = sx * 0.5; f.group.add(col);
-    }
-    const beard = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 10, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48),
-      new THREE.MeshStandardMaterial({ color: 0x1c140e, roughness: 1 }));
-    beard.position.set(0, 1.625, 0.012); beard.scale.set(1.02, 1.05, 1.06); f.group.add(beard);
-    const mo = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.016, 0.02), beard.material);
-    mo.position.set(0, 1.585, 0.11); f.group.add(mo); // moustache
     const seat = new THREE.Group();
-    seat.position.set(0.37, 0.78, -0.16);
-    seat.add(f.group);
+    seat.position.set(0.37, 0, -0.2);
     c.chassisPivot.add(seat);
     driver = seat;
+    const f = makeFigure(0.4242);
+    sitFigure(f);
+    f.mats.shirt.color.set(0x2a3a52); f.mats.pants.color.set(0x2c456d); f.mats.hair.color.set(0x1c140e);
+    f.group.position.y += 0.66;
+    seat.add(f.group);
+    loadDriverAvatar(seat, f.group);
+  }
+  function loadDriverAvatar(seat, standIn) {
+    const A = window.CITY.Addons, renderer = window.__CITY_APP?.renderer;
+    if (!A?.GLTFLoader || !renderer) return;
+    const loader = new A.GLTFLoader().setMeshoptDecoder(A.MeshoptDecoder);
+    loader.setKTX2Loader(new A.KTX2Loader().detectSupport(renderer));
+    loader.loadAsync('./assets/people/rocketbox/male-adult-12_lod2.glb').then((gltf) => {
+      const root = gltf.scene;
+      root.traverse((o) => {
+        if (o.isSkinnedMesh) { o.geometry.morphAttributes = {}; o.morphTargetInfluences = undefined; o.frustumCulled = false; }
+        if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+      });
+      const box = new THREE.Box3().setFromObject(root);
+      root.scale.setScalar(1.78 / Math.max(0.5, box.max.y - box.min.y));
+      seat.add(root);
+      const bones = poseSeated(root);
+      addBeard(root, bones);
+      // put his hips on the seat, sunk a little into the cushion
+      root.updateMatrixWorld(true);
+      const hip = new THREE.Vector3(); bones.Pelvis.getWorldPosition(hip);
+      seat.worldToLocal(hip);
+      root.position.x -= hip.x; root.position.z -= hip.z; root.position.y += 0.74 - hip.y;
+      seat.remove(standIn);
+    }).catch((e) => console.warn('driver avatar', e));
+  }
+  // Turn each limb bone, parent first, to point along a direction in the avatar's own frame (it faces +z, T-pose)
+  function poseSeated(root) {
+    const bones = {};
+    root.traverse((o) => { if (o.isBone) bones[o.name.replace(/^Bip01[ _]?/, '')] = o; });
+    const wq = new THREE.Quaternion(), pq = new THREE.Quaternion(), q = new THREE.Quaternion(), rootQ = new THREE.Quaternion();
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), cur = new THREE.Vector3();
+    root.updateMatrixWorld(true);
+    root.getWorldQuaternion(rootQ);
+    const point = (name, childName, x, y, z) => {
+      const bone = bones[name], child = bones[childName];
+      if (!bone || !child) return;
+      root.updateMatrixWorld(true);
+      bone.getWorldPosition(a); child.getWorldPosition(b);
+      cur.subVectors(b, a).normalize();
+      const want = new THREE.Vector3(x, y, z).normalize().applyQuaternion(rootQ);
+      q.setFromUnitVectors(cur, want);
+      bone.getWorldQuaternion(wq);
+      bone.parent.getWorldQuaternion(pq);
+      bone.quaternion.copy(pq.invert().multiply(q.multiply(wq)));
+    };
+    point('Spine', 'Neck', 0, 1, -0.14);
+    for (const [k, side] of [['L', 1], ['R', -1]]) {
+      point(`${k}_Thigh`, `${k}_Calf`, side * 0.12, 0.05, 1);
+      point(`${k}_Calf`, `${k}_Foot`, side * 0.03, -0.75, 0.45);
+      point(`${k}_Foot`, `${k}_Toe0`, 0, -0.2, 1);
+      point(`${k}_UpperArm`, `${k}_Forearm`, side * 0.22, -0.55, 0.6);
+      point(`${k}_Forearm`, `${k}_Hand`, -side * 0.32, 0.38, 0.85);
+    }
+    root.updateMatrixWorld(true);
+    return bones;
+  }
+  function addBeard(root, bones) {
+    const head = bones.Head;
+    if (!head) return;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x160f0a, roughness: 1 });
+    const g = new THREE.Group();
+    const s = 1 / root.scale.x;
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.088, 24, 14, Math.PI * 0.04, Math.PI * 0.92, Math.PI * 0.6, Math.PI * 0.36), mat);
+    jaw.scale.set(1.04, 1.25, 1.12);
+    g.add(jaw);
+    const mo = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.012, 0.015), mat);
+    mo.position.set(0, -0.03, 0.094);
+    g.add(mo);
+    root.updateMatrixWorld(true);
+    const hp = new THREE.Vector3(); head.getWorldPosition(hp);
+    g.scale.setScalar(s);
+    g.position.copy(root.worldToLocal(hp)).add(new THREE.Vector3(0, 0.075 * s, 0.008 * s));
+    root.add(g);
   }
 
   // ------------------------------------------------------------ fares waiting
@@ -756,6 +814,9 @@ Return JSON: {"line": string, "mood": number 0-10, "replies": ["three short, var
     if (!c || !(dt > 0)) return;
     seatDriver();
     if (driver) driver.visible = inCar() && cameraSystem?.activePresetId !== 'pov';
+    // (the on-foot you waits out of sight while you drive: he reappears beside the car when you get out)
+    const me = controllerManager.entities?.person?.mesh;
+    if (me) me.visible = !inCar();
     const t = performance.now() / 1000;
     // waiting fares: keep three around the driver, drop far ones, wave, pulse the rings
     spawnTimer -= dt;
