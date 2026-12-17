@@ -682,7 +682,7 @@ class ThirdPersonControllerManager {
       steeringWheel: lebaron.steeringWheel,
       cluster: lebaron.cluster,
       // camera eyes in the car's frame (+x is the driver's side): behind the wheel, and the dash-cam on the centreline
-      cockpitEye: new THREE.Vector3(0.37, 1.15, -0.24),
+      cockpitEye: new THREE.Vector3(0.37, 1.11, -0.26),
       dashcamEye: new THREE.Vector3(0, 1.08, 0.45),
       carState,
       headLights,

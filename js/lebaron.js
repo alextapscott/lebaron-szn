@@ -505,9 +505,9 @@ function buildLeBaron({ plateTexture = null } = {}) {
   for (const s of [1, -1]) { // front buckets
     const x = s * 0.37;
     root.add(box(0.5, 0.08, 0.5, leather, x, 0.58, -0.12)); // the base
-    for (let k = 0; k < 4; k++) roll(0.4, 0.055, x, 0.655, -0.31 + k * 0.125); // the cushion's rolls
-    for (const sx of [1, -1]) roll(0.42, 0.045, x + sx * 0.23, 0.68, -0.12).rotation.set(Math.PI / 2, 0, 0); // bolsters
-    const back = new THREE.Group(); back.position.set(x, 0.66, -0.42); back.rotation.x = -0.2; root.add(back);
+    for (let k = 0; k < 4; k++) roll(0.4, 0.055, x, 0.625, -0.31 + k * 0.125); // the cushion's rolls (low, the driver sits down in it)
+    for (const sx of [1, -1]) roll(0.42, 0.045, x + sx * 0.23, 0.655, -0.12).rotation.set(Math.PI / 2, 0, 0); // bolsters
+    const back = new THREE.Group(); back.position.set(x, 0.63, -0.42); back.rotation.x = -0.28; root.add(back);
     for (let k = 0; k < 5; k++) {
       const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.4, 6, 14), leather);
       m.rotation.z = Math.PI / 2; m.position.set(0, 0.07 + k * 0.1, 0); m.castShadow = true; back.add(m);
@@ -523,8 +523,8 @@ function buildLeBaron({ plateTexture = null } = {}) {
   for (const s of [1, -1]) root.add(box(0.06, 0.24, 1.9, tanTrim, s * (L.halfWidth - 0.08), 0.75, -0.33)); // door cards
 
   const wheelGroup = new THREE.Group();
-  wheelGroup.position.set(0.37, 0.79, 0.34);
-  wheelGroup.rotation.x = 0.55; // top of the rim leaning back toward the driver
+  wheelGroup.position.set(0.37, 0.86, 0.31);
+  wheelGroup.rotation.x = 0.48; // top of the rim leaning back toward the driver
   // the tan two-spoke wheel: a big padded hub with the Pentastar, its spokes running down to the rim like a V
   const wheelTan = new THREE.MeshStandardMaterial({ color: 0xc9ac7c, roughness: 0.55 });
   const rimT = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.017, 12, 48), wheelTan);

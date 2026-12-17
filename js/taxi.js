@@ -484,7 +484,7 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
     const f = makeFigure(0.4242);
     sitFigure(f);
     f.mats.shirt.color.set(0x2a3a52); f.mats.pants.color.set(0x2c456d); f.mats.hair.color.set(0x1c140e);
-    f.group.position.y += 0.66;
+    f.group.position.y += 0.6;
     seat.add(f.group);
     loadDriverAvatar(seat, f.group);
   }
@@ -510,7 +510,7 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
         r.updateMatrixWorld(true);
         const hip = new THREE.Vector3(); b.Pelvis.getWorldPosition(hip);
         seat.worldToLocal(hip);
-        r.position.x -= hip.x; r.position.z -= hip.z; r.position.y += 0.66 - hip.y;
+        r.position.x -= hip.x; r.position.z -= hip.z; r.position.y += 0.6 - hip.y;
         r.updateMatrixWorld(true);
         if (!root) { root = r; bones = b; gripWheel(r, b, seat); } else addShades(r, b);
       }
@@ -521,7 +521,7 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
   // Hands on the rim at ten and two: a two-bone solve per arm (shoulder, elbow, hand), elbows dropped and out.
   // The wheel's centre and tilt are js/lebaron.js's, in the car's frame; the seat sits at (0.37, 0, -0.2) in it
   function gripWheel(root, bones, seat) {
-    const W = { x: 0.37, y: 0.79, z: 0.34, r: 0.185, tilt: 0.55 };
+    const W = { x: 0.37, y: 0.86, z: 0.31, r: 0.185, tilt: 0.48 };
     const aim = (bone, target) => {
       const child = bone.children.find((c) => c.isBone);
       if (!child) return;
@@ -540,10 +540,12 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
       const ang = side > 0 ? Math.PI * 0.8 : Math.PI * 0.2; // (+x is the driver's left: 10 o'clock on that side)
       const lx = Math.cos(ang) * W.r * -1, ly = Math.sin(ang) * W.r;
       const p = new THREE.Vector3(W.x + lx, W.y + ly * Math.cos(W.tilt), W.z + ly * Math.sin(W.tilt) - 0.02);
-      const T = seat.parent.localToWorld(p);
+      const R = seat.parent.localToWorld(p);
       root.updateMatrixWorld(true);
       const S = new THREE.Vector3(), E0 = new THREE.Vector3(), H0 = new THREE.Vector3();
       up.getWorldPosition(S); fore.getWorldPosition(E0); hand.getWorldPosition(H0);
+      // the wrist stops short of the rim by about a palm, so the hand closes round it rather than through it
+      const T = R.clone().sub(R.clone().sub(S).normalize().multiplyScalar(0.075));
       const la = S.distanceTo(E0), lb = E0.distanceTo(H0);
       const toT = T.clone().sub(S); const d = Math.min(toT.length(), la + lb - 1e-3); const dir = toT.normalize();
       // bend: down and outward, in the world (the car's up is near enough the world's for a parked pose)
@@ -553,6 +555,7 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
       const E = S.clone().add(dir.clone().multiplyScalar(x)).add(perp.multiplyScalar(h));
       aim(up, E);
       aim(fore, T);
+      aim(hand, R.clone().add(new THREE.Vector3(0, -0.02, 0)));
     }
   }
   // Turn each limb bone, parent first, to point along a direction in the avatar's own frame (it faces +z, T-pose)
@@ -575,9 +578,10 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
       bone.parent.getWorldQuaternion(pq);
       bone.quaternion.copy(pq.invert().multiply(q.multiply(wq)));
     };
-    point('Spine', 'Neck', 0, 1, -0.14);
+    point('Spine', 'Neck', 0, 1, -0.26); // leaned back in the seat, cruising
+    point('Neck', 'Head', 0, 1, 0.12); // (head up, eyes on the road)
     for (const [k, side] of [['L', 1], ['R', -1]]) {
-      point(`${k}_Thigh`, `${k}_Calf`, side * 0.12, 0.05, 1);
+      point(`${k}_Thigh`, `${k}_Calf`, side * 0.12, 0.14, 1); // knees up a little, the low seat
       point(`${k}_Calf`, `${k}_Foot`, side * 0.03, -0.75, 0.45);
       point(`${k}_Foot`, `${k}_Toe0`, 0, -0.2, 1);
       point(`${k}_UpperArm`, `${k}_Forearm`, side * 0.22, -0.55, 0.6);
