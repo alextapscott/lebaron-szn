@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="city-build" content="__CITY_BUILD__" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LeBaron SZN</title>
+  <meta name="claude:search" content="LeBaron SZN is a GTA-style open-world taxi game set in a 3D model of downtown Toronto. You drive a black 1986 woodgrain convertible, pick up fares at yellow beacons and talk with AI passengers on the way to their destinations, with a car radio, GPS and cockpit and chase cameras. Like Crazy Taxi or a Grand Theft Auto cab side-mission.">
+  <link rel="icon" href="./assets/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="icon" href="./assets/favicon-16.png" type="image/png" sizes="16x16" />
+  <link rel="apple-touch-icon" href="./assets/icon-180.png" />
+  <link rel="manifest" href="./assets/manifest.webmanifest" />
+  <meta name="theme-color" content="#07111d" />
+  <meta name="description" content="Slop Toronto: downtown Toronto and the waterfront in 3D, in your browser. Walk, cycle, drive or fly from the Humber Bay Arch Bridge along the lake to Sugar Beach, the CN Tower and the Distillery District." />
+  <!-- social: link previews -->
+  <link rel="canonical" href="./explore.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Slop Toronto" />
+  <meta property="og:locale" content="en_CA" />
+  <meta property="og:url" content="https://sloptoronto.ca/explore" />
+  <meta property="og:title" content="Explore Toronto in 3D · Slop Toronto" />
+  <meta property="og:description" content="Downtown Toronto and the waterfront in 3D, in your browser: walk, cycle, drive or fly past the CN Tower, along the lake and through the downtown streets." />
+  <meta property="og:image" content="https://sloptoronto.ca/assets/og-toronto.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Slop Toronto: the city skyline and the CN Tower over Lake Ontario, rendered in the app" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Explore Toronto in 3D · Slop Toronto" />
+  <meta name="twitter:description" content="Downtown Toronto and the waterfront in 3D, in your browser: walk, cycle, drive or fly past the CN Tower, along the lake and through the downtown streets." />
+  <meta name="twitter:image" content="https://sloptoronto.ca/assets/og-toronto.jpg" />
+  <meta name="twitter:image:alt" content="Slop Toronto: the city skyline and the CN Tower over Lake Ontario, rendered in the app" />
+  <!-- /social -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <script src="./js/city-map-selection.js"></script>
+  <script>
+    // Download the city scripts while Three.js loads; execute them only after its imports are ready below.
+    const cityAppScripts = (() => {
+      // The map: the bigger one (the Humber to Victoria Park, the lake to Eglinton: tools/frames/eglinton.json,
+      // docs/map-scale-measurements.md), its own city data from data/frames/eglinton/ & js/frames/eglinton/, or today's.
+      // ?map=eglinton | ?map=detail choose; else desktops get EGLINTON_ON_DESKTOP's choice (st-bz1o.11) and phones,
+      // tablets, ?quality=low|medium and machines reporting under 8 GB keep today's map (its JS heap is ~1 GB after
+      // load; the bigger one's ~1.5 GB). A desktop here is what quality.js keeps at `high` by default: no touch-first
+      // screen. On since John's go (2026-11-05)
+      const params = new URLSearchParams(location.search);
+      const { map, desktop } = window.selectCityMap(params);
+      const eglinton = map === 'eglinton';
+      // (the city data comes from the tile files, whose far file holds the sidewalks, the traffic data and the TTC's timetable: the
+      // page does not download those three scripts then. ?tiles=0 reads the one database file and the scripts as before)
+      const tiles = params.get('tiles') !== '0';
+      // (the page draws the buildings from their polygons (main.js drawnByDefault, or ?massing=1): their colliders are other
+      // colliders than the boxes', so it has its own prebuilt patio layout: tools/build-patios.mjs --frame eglinton-drawn, st-ndw9.23)
+      const presets = params.get('presets');
+      const drawn = eglinton && (params.get('massing') === '1' || (desktop && presets !== '0' && presets !== 'off'));
+      // Biidaasige Park and the Port Lands (24 scripts, one third of a megabyte of data): not part of the start-up. Loaded once the city
+      // is ready, on approach, or up front for a start, saved position or link inside them (js/park-detail.js, docs/park-detail-loading.md).
+      // Their order is the order they ran in as part of the list above.
+      const detail = [
+        './js/biidaasige-park-data.js',
+        './js/biidaasige-path-network-data.js',
+        './js/biidaasige-play-landmarks.js',
+        './js/biidaasige-play-infrastructure.js',
+        './js/biidaasige-play-pads.js',
+        './js/biidaasige-adventure-play.js',
+        './js/biidaasige-amenities.js',
+        './js/biidaasige-dog-surfaces.js',
+        './js/biidaasige-woodchip-island.js',
+        './js/biidaasige-dodem-three-island.js',
+        './js/biidaasige-play-fence.js',
+        './js/biidaasige-play-fence-runs.js',
+        './js/biidaasige-dodem.js',
+        './js/biidaasige-dodem-placements.js',
+        './js/biidaasige-lighting.js',
+        './js/portlands-kit.js',
+        './js/portlands-landmarks.js',
+        './js/portlands-bridges.js',
+        './js/portlands-banks.js',
+        './js/biidaasige-heritage.js',
+        './js/biidaasige-paths.js',
+        './js/biidaasige-river-access.js',
+        './js/biidaasige-ground-mask.js',
+        './js/biidaasige-park.js',
+        './js/portlands.js'
+      ];
+      return Object.assign([
+        './js/quality.js',
+        './js/early-models.js', // (the start-up .glb downloads, begun by main.js when the scripts are in: st-tw6z)
+        './js/late-build.js', // (builds run a few milliseconds a frame after the first frame: the traffic and the transit layer, jf-xgi)
+        ...(tiles ? [] : [eglinton ? './js/frames/eglinton/toronto-sidewalks.js' : './js/toronto-sidewalks.js']),
+        eglinton ? './js/frames/eglinton/toronto-parking-meters.js' : './js/toronto-parking-meters.js',
+        eglinton ? './js/frames/eglinton/toronto-benches.js' : './js/toronto-benches.js',
+        eglinton ? './js/frames/eglinton/toronto-city-facilities.js' : './js/toronto-city-facilities.js',
+        eglinton ? './js/frames/eglinton/toronto-wayfinding.js' : './js/toronto-wayfinding.js',
+        eglinton ? './js/frames/eglinton/toronto-street-furniture.js' : './js/toronto-street-furniture.js',
+        eglinton ? './js/frames/eglinton/toronto-public-art.js' : './js/toronto-public-art.js',
+        eglinton ? './js/frames/eglinton/toronto-cafeto.js' : './js/toronto-cafeto.js',
+        './js/toronto-storefronts.js',
+        drawn ? './js/frames/eglinton/toronto-patios-drawn.js' : eglinton ? './js/frames/eglinton/toronto-patios.js' : './js/toronto-patios.js',
+        './js/toronto-tennis.js',
+        // (the tennis courts and rink polygons beyond the detail map's are added to the detail map's records, so its own files stay
+        // the same and download as before, jf-2g0)
+        ...(eglinton ? ['./js/frames/eglinton/toronto-tennis.js'] : []),
+        './js/toronto-rinks.js',
+        ...(eglinton ? ['./js/frames/eglinton/toronto-rinks.js'] : []),
+        './js/toronto-holiday.js',
+        './js/high-park-features-data.js',
+        eglinton ? './js/frames/eglinton/toronto-subway.js' : './js/toronto-subway.js',
+        eglinton ? './js/frames/eglinton/toronto-subway-topology.js' : './js/toronto-subway-topology.js',
+        ...(tiles ? [] : [eglinton ? './js/frames/eglinton/toronto-traffic-data.js' : './js/toronto-traffic-data.js',
+          eglinton ? './js/frames/eglinton/toronto-transit.js' : './js/toronto-transit.js']),
+        './js/transit.js',
+        './js/transit-live.js',
+        './js/curb-smooth.js', // (jf-qw7 part 3: the Rosedale pilot's curbs, smoothed where city-config.js builds the islands)
+        // the terrain pilots (docs/high-park-terrain.md, docs/don-valley-terrain.md), their data and their one runtime,
+        // before city-config.js reads them: High Park always, the Don Valley with ?donvalley=1
+        ...(new URLSearchParams(location.search).get('donvalley') === '1' ? ['./js/don-valley-data.js'] : []),
+        './js/high-park-data.js',
+        './js/don-valley.js',
+        './js/city-config.js',
+        eglinton ? './js/frames/eglinton/toronto-signal-plan.js' : './js/toronto-signal-plan.js',
+        './js/signal-plan.js',
+        './js/world-collision.js',
+        // (before tsl-materials.js: its materials' aoNode calls it; Ben Houston's sky occlusion, docs/sky-occlusion.md)
+        './js/sky-occlusion.js',
+        './js/tsl-materials.js',
+        './js/front-yard-material.js', // (the front yards' one material, jf-ugq: after tsl-materials.js, before buildings.js)
+        // (the naturalistic water edges' shore data & runtime: the ground materials read its sand, main.js builds it)
+        './js/toronto-shores.js',
+        './js/water-edges.js',
+        // (before cycling.js: seasons.js picks CITY.SITE_DATE, the day the rinks, patios & bikeways are built on)
+        './js/live-sky.js',
+        './js/seasons.js',
+        './js/cycling.js',
+        './js/trees.js',
+        './js/high-park-woods-data.js',
+        './js/toronto-island-woods-data.js',
+        './js/park-woods.js',
+        // the lidar-only trees (docs/lidar-trees.md), only with ?lidarTrees=1: their runtime, and on a desktop their data:
+        // the detail map's one file here, the Eglinton map's cells fetched below (cityLidarCells)
+        // (as above) on the detail map they were baked for; a default visit loads neither
+        ...(params.get('lidarTrees') === '1' ? [...(desktop && !eglinton ? ['./js/lidar-trees-data.js'] : []), './js/lidar-trees.js'] : []),
+        // the schoolyard fences (docs/school-fences.md): on for every desktop (John, 2026-11-17), their data, then the
+        // runtime. ?schoolFences=0 turns them off; a phone or a low tier loads neither (main.js's guarded call then builds nothing)
+        ...(params.get('schoolFences') !== '0' && desktop ? ['./js/school-fences-data.js', './js/school-fences.js'] : []),
+        './js/actor-models.js',
+        './js/vehicle-lights.js',
+        './js/lebaron.js',
+        './js/pedestrians.js',
+        // the Rocketbox pedestrian: one walker in 64 is drawn as a Microsoft Rocketbox avatar (traffic.js finds
+        // window.CITY.rocketbox when it builds); ?rocketbox=0 leaves it out and every walker is the procedural body
+        ...(params.get('rocketbox') !== '0' ? ['./js/rocketbox-pedestrians.js'] : []),
+        './js/lighting.js',
+        './js/sidewalk-polygons.js',
+        './js/sidewalk-sections.js',
+        './js/city-grid.js',
+        './js/terrain.js',
+        './js/fire-escapes.js',
+        './js/toronto-surroundings-data.js',
+        './js/surroundings.js',
+        './js/buildings.js',
+        './js/toronto-landmarks.js',
+        './js/ontario-place-pods.js',
+        './js/landmarks.js',
+        './js/humber-arch-bridge.js',
+        './js/waterfront-details.js',
+        './js/waterfront-beach-ground.js',
+        './js/waterfront-public-realm.js',
+        './js/waterfront-landmarks.js',
+        './js/waterfront-music-garden.js',
+        './js/waterfront-harbourfront.js',
+        './js/waterfront-main-building.js',
+        './js/waterfront-concert-stage.js',
+        './js/biidaasige-map-anchors.js',
+        './js/park-detail.js',
+        './js/waterfront-ferries.js',
+        './js/waterfront-island-arrivals-data.js',
+        './js/waterfront-island-arrivals.js',
+        './js/waterfront-sherbourne.js',
+        './js/waterfront-bathurst.js',
+        './js/waterfront-beach-landscape.js',
+        './js/waterfront-hto-landscape.js',
+        './js/waterfront-hto-firehall.js',
+        './js/waterfront-island-access-data.js',
+        './js/waterfront-island-access.js',
+        './js/waterfront-island-buildings-data.js',
+        './js/waterfront-island-buildings.js',
+        './js/waterfront-island-cottage-footprint-data.js',
+        './js/waterfront-island-cottage-footprint.js',
+        './js/waterfront-island-lanes-data.js',
+        './js/waterfront-island-lanes.js',
+        './js/waterfront-island-road-materials.js',
+        './js/waterfront-island-residential-canopy-data.js',
+        './js/waterfront-island-residential-canopy.js',
+        './js/waterfront-island-yard-materials.js',
+        './js/waterfront-island-garden-cover-data.js',
+        './js/waterfront-island-garden-cover.js',
+        './js/waterfront-dinghies-data.js',
+        './js/waterfront-dinghies.js',
+        './js/storefront-signs.js',
+        './js/rosedale-zone.js', // (jf-qw7: the zone of Rosedale's black globe lamp posts, before mapped-poles.js)
+        './js/mapped-poles.js',
+        './js/street-details.js',
+        './js/street-props.js',
+        './js/parking-meter-layout.js',
+        './js/roadworks-layout.js',
+        './js/roadworks.js',
+        './js/bench-layout.js',
+        './js/cafeto-patios.js',
+        './js/wayfinding.js',
+        './js/tennis.js',
+        './js/sports-terrain.js',
+        './js/rinks.js',
+        './js/freedom-arches.js',
+        './js/toronto-sign.js',
+        './js/holiday.js',
+        './js/skaters.js',
+        './js/high-park-features.js',
+        './js/high-park-cover-data.js',
+        './js/park-cover.js',
+        './js/park-signs.js',
+        './js/public-art.js',
+        eglinton ? './js/frames/eglinton/bike-share-stations.js' : './js/bike-share-stations.js',
+        './js/bike-share.js',
+        './js/yonge-dundas.js',
+        './js/tree-impostors.js',
+        './js/ez-trees.js',
+        './js/road-network.js',
+        './js/road-paint.js',
+        './js/pedestrian-routes.js',
+        './js/pedestrian-crowd.js',
+        './js/vehicle-physics.js',
+        './js/traffic.js',
+        './js/parked-cars.js',
+        './js/driveway-cars.js', // (cars standing in the front yards' drives, jf-ykz: after parked-cars.js, whose codec it draws them with)
+        './js/pedestrian-signals.js',
+        './js/transit-riding.js',
+        './js/streetcars.js',
+        './js/transit-buses.js',
+        './js/rail-corridor.js',
+        './js/subway.js',
+        './js/ttc-pylons.js',
+        './js/controllers.js',
+        './js/touch-controls.js',
+        './js/gamepad-controls.js',
+        './js/camera-rig.js',
+        './js/cameras.js',
+        './js/streetcar-ride.js',
+        './js/subway-service.js',
+        './js/subway-ride.js',
+        './js/city-map.js',
+        './js/discovery.js',
+        './js/navigation.js',
+        './js/tour-guide.js',
+        './js/cinema.js',
+        './js/film.js',
+        './js/scene-culling.js',
+        './js/streaming.js', // (the scheduler and the sites, docs/streaming-plan.md step 1)
+        './js/post-processing.js',
+        './js/pbr-water.js',
+        './js/lake-water.js',
+        './js/sky-clouds.js',
+        './js/precipitation.js',
+        './js/audio-synthesis.js',
+        './js/audio-events.js',
+        './js/audio-toronto.js',
+        './js/audio-acoustics.js',
+        './js/audio-sources.js',
+        './js/audio-system.js',
+        './js/measurements.js',
+        './js/capture-clock.js',
+        './js/postcards.js',
+        './js/photo-images.js',
+        './js/photo-mode.js',
+        './js/mp-protocol.js',
+        './js/multiplayer.js',
+        './js/radio.js',
+        './js/taxi.js',
+        './js/main.js'
+      ], { cityMap: map, detail, cityDesktop: desktop, cityTiles: tiles, cityLidarCells: params.get('lidarTrees') === '1' && desktop && eglinton }); // (cityAppScripts.cityMap: which city data the page fetches below; .cityTiles: from the tile files; .cityDesktop: the test above, for js/lidar-trees.js's message; .cityLidarCells: fetch the Eglinton map's lidar tree cells)
+    })();
+    // The city database (window.CITY.GEO), the mapped poles (POLES) and the parked cars (PARKED_CARS): data/toronto-geodata.bin
+    // (tools/build-geodata.mjs & tools/pack-geodata.mjs, which set its version to the file's hash), fetched and decoded by
+    // js/geodata-loader.js while three.js loads
+    // By default the same data comes from the map's tile files (data/tiles/<map>/, tools/build-tiles.mjs: a far file and a few
+    // files for each 1 km square, js/tile-loader.js puts them back together; docs/streaming-plan.md step 3). ?tiles=0 reads the one
+    // database file as before (to compare the two)
+    const cityTiles = { eglinton: 'd5452d64eb', detail: '58b2c0ff76' }; // (each map's index by its hash: tools/build-tiles.mjs sets them)
+    const cityGeo = (() => {
+      if (cityAppScripts.cityTiles) {
+        const map = cityAppScripts.cityMap, base = `./data/tiles/${map}/`;
+        const index = fetch(`${base}index.json?v=${cityTiles[map]}`);
+        return import('./js/tile-loader.js').then((m) => m.loadTiles(index, base));
+      }
+      const bin = fetch(cityAppScripts.cityMap === 'eglinton' ? './data/frames/eglinton/toronto-geodata.bin?v=c11b50bdad52' : './data/toronto-geodata.bin?v=4eb48bcae3c4');
+      return import('./js/geodata-loader.js').then((m) => m.loadGeo(bin)); // (fingerprinted by the build like the scripts)
+    })();
+    // The Eglinton map's lidar-only trees (docs/lidar-trees.md), ?lidarTrees=1 on a desktop only: their index by its hash
+    // (tools/build-lidar-trees.mjs --frame eglinton sets it), then every cell, while three.js loads; awaited with the
+    // geodata below, so js/lidar-trees.js has them all before the tree field is built. A default visit fetches nothing
+    const cityLidarCells = cityAppScripts.cityLidarCells
+      ? import('./js/lidar-trees-cells.js').then((m) => m.loadCells('./data/frames/eglinton/lidar-trees/', 'index.json?v=0c2348f08c0f'))
+      : null;
+    for (const src of cityAppScripts) {
+      const preload = document.createElement('link');
+      preload.rel = 'preload';
+      preload.as = 'script';
+      preload.href = src;
+      document.head.appendChild(preload);
+    }
+  </script>
+  <!-- Inter (UI) & Overpass (street-name signs) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&amp;family=Overpass:wght@600;700&amp;display=swap" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <!-- three.js r187 release (tag r187, commit 7e89746a68, 2026-10-30) via jsDelivr, the same bytes as npm three 0.187.0 in package.json. Pinned by commit so the URL is immutable (tools/capture.mjs's CDN cache keys on it) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+        "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+        "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+  <!-- Umami analytics (self-hosted, no cookies), counting visits only on the production hosts (data-domains).
+       Session replay is deliberately left out (counter only).
+       async, not defer: deferred scripts run in document order, so the city's module script below would wait for them. -->
+</head>
+<body>
+  <!-- Icon sprite (24 × 24 stroke icons, drawn in currentColor) -->
+  <svg class="icon-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4.4" r="2"/><path d="M12.3 8.2 10.8 13.8M10.8 13.8 9.2 17.2 7.2 20.5M10.8 13.8l2.4 3 1.6 3.8M12.3 8.6 9.6 10.2l-.8 2.6M12.3 8.6l2.1 2.4 2.4.8"/></symbol>
+      <symbol id="i-car" viewBox="0 0 24 24"><path d="M9.6 4.8V3.4a.6.6 0 0 1 .6-.6h3.6a.6.6 0 0 1 .6.6v1.4"/><path d="m5.2 10.5 1.4-4.1A2.2 2.2 0 0 1 8.7 4.8h6.6a2.2 2.2 0 0 1 2.1 1.6l1.4 4.1"/><rect x="3" y="10.5" width="18" height="6.5" rx="2"/><path d="M6 17v2.6M18 17v2.6M6.6 13.8h1.6M15.8 13.8h1.6"/></symbol>
+      <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="16.5" r="3.6"/><circle cx="18.5" cy="16.5" r="3.6"/><path d="M5.5 16.5 9.3 9.6h6.3M11.6 16.5 9.3 9.6M11.6 16.5l4-6.9M5.5 16.5h6.1M15.6 9.6l2.9 6.9M15.6 9.6 14.8 7h2.4M8 8.4h2.8"/></symbol>
+      <symbol id="i-heli" viewBox="0 0 24 24"><path d="M3.5 4h15M11 4v3.2"/><path d="M6 12.2a5 5 0 0 1 5-5h1.6a4.4 4.4 0 0 1 4.4 4.4V15H8.8A2.8 2.8 0 0 1 6 12.2z"/><path d="M17 11h4.2M21.2 8.8v4.4M7 19h10.5M9.5 15v4M15 15v4"/></symbol>
+      <symbol id="i-golden" viewBox="0 0 24 24"><path d="M3 17.5h18M7 17.5a5 5 0 0 1 10 0M12 5v3M5.6 9.6l2 1.6M18.4 9.6l-2 1.6M7.5 21h9"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5 7 7M17 17l1.5 1.5M5.5 18.5 7 17M17 7l1.5-1.5"/></symbol>
+      <symbol id="i-twilight" viewBox="0 0 24 24"><path d="M3 15.5h18M7.5 19h9M8 15.5a4 4 0 0 1 8 0M17.5 4v3.2M15.9 5.6h3.2M7 7.4v1.8M6.1 8.3h1.8"/></symbol>
+      <symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.4" style="fill: var(--live-dot, currentColor); stroke: none"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z"/></symbol>
+      <symbol id="i-art" viewBox="0 0 24 24"><path d="M8.5 20.5h7M10 20.5v-3.2h4v3.2M12 17.3V14"/><path d="M12 14c-3.4 0-5.2-2.6-4.4-5.4.9-3 4.4-4.8 6.9-3.1 2.2 1.5 2.4 4.6.5 6.6"/><circle cx="12.4" cy="9.4" r="1.3"/></symbol>
+      <symbol id="i-heritage" viewBox="0 0 24 24"><path d="M3.5 9.2 12 4l8.5 5.2zM5 20.5h14M4 9.2h16M6.5 9.5v8.5M10 9.5v8.5M14 9.5v8.5M17.5 9.5v8.5M4.5 18h15"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.2s-6.6-5.7-6.6-11.2a6.6 6.6 0 0 1 13.2 0c0 5.5-6.6 11.2-6.6 11.2z"/><circle cx="12" cy="10" r="2.4"/></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.6v13l5.5-2.1 6 2.1 5.5-2.1v-13L15 6.6 9 4.5zM9 4.5v13M15 6.6v13"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+      <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3.5 3.5l17 17M10.6 5.6c.5-.1.9-.1 1.4-.1 6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.4 3.2M6.6 6.6A15.6 15.6 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.6 0 3.1-.4 4.4-1.1M9.9 9.9a2.8 2.8 0 0 0 4.2 4.2"/></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path d="m11 4-5 4H3v8h3l5 4V4ZM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/></symbol>
+      <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="m11 4-5 4H3v8h3l5 4V4ZM16 9l6 6M22 9l-6 6"/></symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m7 9.5 5 5 5-5"/></symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M14.5 6.5 9 12l5.5 5.5"/></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9.5 6.5 5.5 5.5-5.5 5.5"/></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><rect x="2.8" y="6.5" width="12.4" height="11" rx="2.4"/><path d="m15.2 10.4 6-3.4v10l-6-3.4"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5.5 12h13"/></symbol>
+      <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><path d="M12 2.5v3.1M12 18.4v3.1M2.5 12h3.1M18.4 12h3.1"/></symbol>
+      <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m20 20-4.6-4.6"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></symbol>
+      <symbol id="i-directions" viewBox="0 0 24 24"><path d="M11.1 2.9a1.3 1.3 0 0 1 1.8 0l8.2 8.2a1.3 1.3 0 0 1 0 1.8l-8.2 8.2a1.3 1.3 0 0 1-1.8 0l-8.2-8.2a1.3 1.3 0 0 1 0-1.8z"/><path d="M9 14.5v-2.2a1.6 1.6 0 0 1 1.6-1.6h4.6M13.3 8.4l2.3 2.3-2.3 2.3"/></symbol>
+      <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 4.5v15M8 4.5 4.8 7.7M8 4.5l3.2 3.2M16 19.5v-15M16 19.5l-3.2-3.2M16 19.5l3.2-3.2"/></symbol>
+      <symbol id="i-straight" viewBox="0 0 24 24"><path d="M12 20.5V4M12 4 6.5 9.5M12 4l5.5 5.5"/></symbol>
+      <symbol id="i-turn-left" viewBox="0 0 24 24"><path d="M16.5 20.5v-7.5a4 4 0 0 0-4-4H5M5 9l4-4M5 9l4 4"/></symbol>
+      <symbol id="i-turn-right" viewBox="0 0 24 24"><path d="M7.5 20.5v-7.5a4 4 0 0 1 4-4H19M19 9l-4-4M19 9l-4 4"/></symbol>
+      <symbol id="i-slight-left" viewBox="0 0 24 24"><path d="M15 20.5v-6.2a3 3 0 0 0-.9-2.1L7.5 5.6M7.5 5.6v5.6M7.5 5.6h5.6"/></symbol>
+      <symbol id="i-slight-right" viewBox="0 0 24 24"><path d="M9 20.5v-6.2a3 3 0 0 1 .9-2.1l6.6-6.6M16.5 5.6v5.6M16.5 5.6h-5.6"/></symbol>
+      <symbol id="i-uturn" viewBox="0 0 24 24"><path d="M7 20.5V9.5a4.5 4.5 0 0 1 9 0V17M16 17l-3.5-3.5M16 17l3.5-3.5"/></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 21V4M5.5 4.5h11.2l-2.4 4 2.4 4H5.5"/></symbol>
+      <symbol id="i-steer" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M3.8 10.4 9.9 11.3M14.1 11.3l6.1-.9M12 14.2v6.2"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6"/><circle cx="12" cy="16.9" r=".6" fill="currentColor"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></symbol>
+      <symbol id="i-district" viewBox="0 0 24 24"><path d="M4 20.5V9l5-3.5L14 9v11.5M14 12h6v8.5M2.5 20.5h19M7 11.5h4M7 15h4"/></symbol>
+      <symbol id="i-road" viewBox="0 0 24 24"><path d="M8.5 3.5 5 20.5M15.5 3.5l3.5 17M12 4.5v2.5M12 10.5V13M12 16.5v3"/></symbol>
+      <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6M3 14.5h18V19M21 14.5V12a3 3 0 0 0-3-3h-7v5.5"/><circle cx="7" cy="11" r="1.8"/></symbol>
+      <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 9.5 12 4l9 5.5M4.5 9.5h15M6 9.5v8M10 9.5v8M14 9.5v8M18 9.5v8M3.5 20h17"/></symbol>
+      <symbol id="i-food" viewBox="0 0 24 24"><path d="M7 3.5v17M4.5 3.5v4.2A2.5 2.5 0 0 0 7 10.2a2.5 2.5 0 0 0 2.5-2.5V3.5M17 20.5V3.5c-2.2 1-3.5 3.4-3.5 6.5v3.5H17"/></symbol>
+      <symbol id="i-worship" viewBox="0 0 24 24"><path d="M12 3v3M10.5 4.5h3M6 20.5V12l6-4.5 6 4.5v8.5M3.5 20.5h17M10 20.5v-4a2 2 0 0 1 4 0v4"/></symbol>
+      <symbol id="i-fuel" viewBox="0 0 24 24"><path d="M5 20.5V5a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 14 5v15.5M3.5 20.5h12M5 10h9M14 8.5l3 1.5v7.5a1.5 1.5 0 0 0 3 0V9l-3-3"/></symbol>
+      <symbol id="i-health" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></symbol>
+      <symbol id="i-school" viewBox="0 0 24 24"><path d="m2.5 9 9.5-4.5L21.5 9 12 13.5z"/><path d="M6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11M21.5 9v5.5"/></symbol>
+      <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12.5H6zM9 10.5V7a3 3 0 0 1 6 0v3.5"/></symbol>
+      <symbol id="i-gov" viewBox="0 0 24 24"><path d="M4 20.5h16M5 17.5h14M6.5 17.5v-6M10 17.5v-6M14 17.5v-6M17.5 17.5v-6M4.5 11.5h15M12 3.5c-3.5 0-6 2.5-6.5 5h13C18 6 15.5 3.5 12 3.5zM12 2v1.5"/></symbol>
+      <symbol id="i-office" viewBox="0 0 24 24"><path d="M5 20.5V4.5h9v16M14 9.5h5v11M3 20.5h18M8 8h3M8 11.5h3M8 15h3"/></symbol>
+      <symbol id="i-tree" viewBox="0 0 24 24"><path d="M12 21v-6M12 15c-4 0-6.5-2.2-6.5-5a6.5 6.5 0 0 1 13 0c0 2.8-2.5 5-6.5 5z"/></symbol>
+      <symbol id="i-bus" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="14" rx="2.5"/><path d="M4.5 11h15M7.5 17.5v2.5M16.5 17.5v2.5M8 14.5h.01M16 14.5h.01"/></symbol>
+      <symbol id="i-gps" viewBox="0 0 24 24"><path d="M20.5 3.5 3.8 10.6l7.1 2.5 2.5 7.1z"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M3.2 12h17.6M12 3.2c2.4 2.4 3.6 5.3 3.6 8.8s-1.2 6.4-3.6 8.8c-2.4-2.4-3.6-5.3-3.6-8.8S9.6 5.6 12 3.2z"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- Loading Screen: a cyclist on the waterfront trail at golden hour, the skyline sliding past behind. Every moving
+       part is an HTML layer animated by transform or opacity alone, so it keeps riding on the compositor while the main
+       thread is busy building the city. The scenery tiles come from tools/build-loader-art.mjs. -->
+  <div id="loading-overlay" role="status" aria-live="polite">
+    <div class="loader">
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<linearGradient id="ld-haze" x1="0" y1="80" x2="0" y2="126" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6a8bb8"/><stop offset="1" stop-color="#c7a98c"/></linearGradient>
+<symbol id="ld-far" viewBox="0 0 360 170"><g fill="url(#ld-haze)"><path d="M-6 126V107.6h1.7V107.6h5.2V107.6h1.7V126z"/><path d="M354 126V107.6h1.7V107.6h5.2V107.6h1.7V126z"/><path d="M2.8 126V106.5h2.8V101.1h8.5V106.5h2.8V126z"/><path d="M18.5 126V88.7h3.7V88.7h11.1V88.7h3.7V126z"/><path d="M37.4 126V96.3h2.3V96.3h6.9V96.3h2.3V126z"/><path d="M51.7 126V110.3h3.5V103.2h10.4V110.3h3.5V126z"/><path d="M71.1 126V90.1h2.9V90.1h8.8V90.1h2.9V126z"/><path d="M88.4 126V110.4h1.6V110.4h4.7V110.4h1.6V126z"/><path d="M98.1 126V100.8h3.1V93.9h9.2V100.8h3.1V126z"/><path d="M115.2 126V83.1h2.3V83.1h6.9V83.1h2.3V126z"/><path d="M129.2 126V100.7h2.7V100.7h8.2V100.7h2.7V126z"/><path d="M145.5 126V80.5h1.6V80.5h4.9V80.5h1.6V126z"/><path d="M155.2 126V113h1.5V113h4.4V113h1.5V126z"/><path d="M162.7 126V90.4h1.9V90.4h5.8V90.4h1.9V126z"/><path d="M173.6 126V98h3.2V98h9.5V98h3.2V126z"/><path d="M191.4 126V113.9h1.6V113.9h4.8V113.9h1.6V126z"/><path d="M202.3 126V86.3h3.6V86.3h10.9V86.3h3.6V126z"/><path d="M220.8 126V116.8h3.4V112.8h10.1V116.8h3.4V126z"/><path d="M238.6 126V104h4V101h12.1V104h4V126z"/><path d="M261.1 126V113.9h2.4V113.9h7.1V113.9h2.4V126z"/><path d="M273.2 126V100.4h2.4V93.8h7.2V100.4h2.4V126z"/><path d="M287.1 126V102.7h3.9V102.7h11.6V102.7h3.9V126z"/><path d="M306.9 126V94.6h2V87.7h6.1V94.6h2V126z"/><path d="M319.5 126V85.2h3.1V85.2h9.3V85.2h3.1V126z"/><path d="M335.7 126V96.7h3.8V89.6h11.3V96.7h3.8V126z"/><path d="M356.5 126V101.3h4.1V101.3h12.4V101.3h4.1V126z"/><path d="M-3.5 126V101.3h4.1V101.3h12.4V101.3h4.1V126z"/></g></symbol>
+<symbol id="ld-near" viewBox="0 0 360 170"><g fill="#0d2238"><rect x="2" y="92" width="12" height="34"/><rect x="16" y="100" width="9" height="26"/><rect x="30" y="84" width="14" height="42"/><rect x="47" y="96" width="10" height="30"/><rect x="62" y="58" width="13" height="68"/><rect x="77" y="70" width="10" height="56"/><rect x="89" y="44" width="15" height="82"/><rect x="106" y="52" width="11" height="74"/><rect x="119" y="66" width="9" height="60"/><rect x="130" y="74" width="12" height="52"/><path d="M144.5 126 148.9 52h2.2l4.4 74z"/><ellipse cx="150" cy="51" rx="8.2" ry="3.4"/><rect x="146.4" y="47.2" width="7.2" height="3.6" rx="1.2"/><path d="M149 47.4 149.3 33h1.4l.3 14.4z"/><ellipse cx="150" cy="33.4" rx="2.8" ry="1.4"/><path d="M149.55 32.6 149.7 12h.6l.15 20.6z"/><path d="M164 126c2-13 12-21 24-21s22 8 24 21z"/><path d="M162 126v-6h52v6z"/><rect x="218" y="86" width="10" height="40"/><rect x="230" y="74" width="13" height="52"/><rect x="245" y="92" width="9" height="34"/><rect x="256" y="80" width="14" height="46"/><rect x="272" y="98" width="10" height="28"/><rect x="284" y="88" width="12" height="38"/><rect x="298" y="104" width="9" height="22"/><rect x="309" y="94" width="14" height="32"/><rect x="325" y="100" width="10" height="26"/><rect x="337" y="90" width="13" height="36"/><rect x="352" y="92" width="12" height="34"/><rect x="-8" y="92" width="12" height="34"/></g><g fill="#ffd28a" opacity="0.75"><rect x="17.8" y="104" width="1.2" height="1.8"/><rect x="20.8" y="104" width="1.2" height="1.8"/><rect x="17.8" y="116" width="1.2" height="1.8"/><rect x="69.8" y="66" width="1.2" height="1.8"/><rect x="69.8" y="74" width="1.2" height="1.8"/><rect x="66.8" y="82" width="1.2" height="1.8"/><rect x="63.8" y="86" width="1.2" height="1.8"/><rect x="69.8" y="86" width="1.2" height="1.8"/><rect x="69.8" y="106" width="1.2" height="1.8"/><rect x="72.8" y="110" width="1.2" height="1.8"/><rect x="72.8" y="114" width="1.2" height="1.8"/><rect x="84.8" y="82" width="1.2" height="1.8"/><rect x="78.8" y="86" width="1.2" height="1.8"/><rect x="78.8" y="90" width="1.2" height="1.8"/><rect x="84.8" y="102" width="1.2" height="1.8"/><rect x="84.8" y="110" width="1.2" height="1.8"/><rect x="99.8" y="48" width="1.2" height="1.8"/><rect x="90.8" y="56" width="1.2" height="1.8"/><rect x="93.8" y="56" width="1.2" height="1.8"/><rect x="90.8" y="60" width="1.2" height="1.8"/><rect x="99.8" y="60" width="1.2" height="1.8"/><rect x="93.8" y="68" width="1.2" height="1.8"/><rect x="90.8" y="72" width="1.2" height="1.8"/><rect x="93.8" y="76" width="1.2" height="1.8"/><rect x="96.8" y="92" width="1.2" height="1.8"/><rect x="93.8" y="96" width="1.2" height="1.8"/><rect x="90.8" y="100" width="1.2" height="1.8"/><rect x="99.8" y="104" width="1.2" height="1.8"/><rect x="90.8" y="112" width="1.2" height="1.8"/><rect x="96.8" y="112" width="1.2" height="1.8"/><rect x="99.8" y="112" width="1.2" height="1.8"/><rect x="107.8" y="68" width="1.2" height="1.8"/><rect x="110.8" y="72" width="1.2" height="1.8"/><rect x="110.8" y="96" width="1.2" height="1.8"/><rect x="113.8" y="112" width="1.2" height="1.8"/><rect x="113.8" y="116" width="1.2" height="1.8"/><rect x="120.8" y="70" width="1.2" height="1.8"/><rect x="123.8" y="74" width="1.2" height="1.8"/><rect x="123.8" y="94" width="1.2" height="1.8"/><rect x="134.8" y="78" width="1.2" height="1.8"/><rect x="134.8" y="98" width="1.2" height="1.8"/><rect x="137.8" y="102" width="1.2" height="1.8"/><rect x="137.8" y="114" width="1.2" height="1.8"/><rect x="225.8" y="106" width="1.2" height="1.8"/><rect x="222.8" y="110" width="1.2" height="1.8"/><rect x="234.8" y="102" width="1.2" height="1.8"/><rect x="234.8" y="110" width="1.2" height="1.8"/><rect x="249.8" y="104" width="1.2" height="1.8"/><rect x="257.8" y="88" width="1.2" height="1.8"/><rect x="260.8" y="88" width="1.2" height="1.8"/><rect x="263.8" y="92" width="1.2" height="1.8"/><rect x="257.8" y="104" width="1.2" height="1.8"/><rect x="279.8" y="102" width="1.2" height="1.8"/><rect x="288.8" y="100" width="1.2" height="1.8"/><rect x="313.8" y="98" width="1.2" height="1.8"/><rect x="310.8" y="106" width="1.2" height="1.8"/><rect x="313.8" y="106" width="1.2" height="1.8"/><rect x="329.8" y="104" width="1.2" height="1.8"/><rect x="332.8" y="108" width="1.2" height="1.8"/><rect x="329.8" y="112" width="1.2" height="1.8"/><rect x="359.8" y="96" width="1.2" height="1.8"/><rect x="-0.2" y="96" width="1.2" height="1.8"/><rect x="353.8" y="112" width="1.2" height="1.8"/></g></symbol>
+<symbol id="ld-trees" viewBox="0 0 360 170"><circle fill="#14463a" cx="2" cy="120.6" r="8.2"/><circle fill="#14463a" cx="362" cy="120.6" r="8.2"/><rect fill="#0f2f2a" x="1.4" y="125.5" width="1.2" height="8.5"/><circle fill="#14463a" cx="15.5" cy="120.9" r="6.6"/><rect fill="#0f2f2a" x="14.9" y="124.8" width="1.2" height="9.2"/><circle fill="#14463a" cx="23.8" cy="122.1" r="5.7"/><circle fill="#14463a" cx="32.5" cy="123" r="6.3"/><circle fill="#14463a" cx="44.8" cy="123.6" r="5.4"/><circle fill="#14463a" cx="50.3" cy="122.4" r="7.3"/><circle fill="#1d5a44" cx="63.7" cy="123" r="7"/><circle fill="#14463a" cx="76.4" cy="122" r="8"/><rect fill="#0f2f2a" x="75.8" y="126.8" width="1.2" height="7.2"/><circle fill="#1d5a44" cx="88.6" cy="120.4" r="9.3"/><rect fill="#0f2f2a" x="88" y="125.9" width="1.2" height="8.1"/><circle fill="#14463a" cx="102.5" cy="119.7" r="7.8"/><rect fill="#0f2f2a" x="101.9" y="124.4" width="1.2" height="9.6"/><circle fill="#14463a" cx="111.3" cy="123.5" r="5.5"/><circle fill="#14463a" cx="119.2" cy="121.9" r="8.6"/><rect fill="#0f2f2a" x="118.6" y="127" width="1.2" height="7"/><circle fill="#14463a" cx="135.4" cy="124.3" r="4.8"/><circle fill="#14463a" cx="145" cy="123.3" r="5.2"/><circle fill="#1d5a44" cx="151.7" cy="122.4" r="4.9"/><circle fill="#14463a" cx="157.7" cy="121.9" r="6.5"/><circle fill="#14463a" cx="169.2" cy="122.5" r="8"/><circle fill="#1d5a44" cx="183.2" cy="120.6" r="9.1"/><circle fill="#1d5a44" cx="197.5" cy="122.5" r="7.9"/><rect fill="#0f2f2a" x="196.9" y="127.2" width="1.2" height="6.8"/><circle fill="#1d5a44" cx="207.6" cy="122" r="7.5"/><rect fill="#0f2f2a" x="207" y="126.6" width="1.2" height="7.4"/><circle fill="#14463a" cx="217.6" cy="122" r="5.3"/><circle fill="#14463a" cx="226.2" cy="123" r="5"/><rect fill="#0f2f2a" x="225.6" y="126" width="1.2" height="8"/><circle fill="#14463a" cx="235" cy="123.3" r="4.5"/><circle fill="#1d5a44" cx="241.3" cy="122.9" r="7.1"/><circle fill="#1d5a44" cx="252.8" cy="120.6" r="8.2"/><rect fill="#0f2f2a" x="252.2" y="125.5" width="1.2" height="8.5"/><circle fill="#14463a" cx="264.8" cy="122.1" r="5.2"/><circle fill="#14463a" cx="275.2" cy="119.1" r="9"/><circle fill="#1d5a44" cx="290.1" cy="123.6" r="5.9"/><circle fill="#14463a" cx="301.2" cy="123.3" r="4.7"/><rect fill="#0f2f2a" x="300.6" y="126.1" width="1.2" height="7.9"/><circle fill="#1d5a44" cx="308.2" cy="122.1" r="8.6"/><rect fill="#0f2f2a" x="307.6" y="127.2" width="1.2" height="6.8"/><circle fill="#14463a" cx="325.3" cy="120.7" r="7"/><rect fill="#0f2f2a" x="324.7" y="124.9" width="1.2" height="9.1"/><circle fill="#14463a" cx="333.4" cy="122.9" r="5.4"/><circle fill="#1d5a44" cx="342.4" cy="120" r="9.4"/><circle fill="#1d5a44" cx="353" cy="119.8" r="7.9"/><circle fill="#1d5a44" cx="-7" cy="119.8" r="7.9"/></symbol>
+<symbol id="ld-dashes" viewBox="0 0 360 170"><path d="M0 140.2H360" stroke="#f6d27a" stroke-width="1.1" stroke-dasharray="7 11"/></symbol>
+<symbol id="ld-sparkle-a" viewBox="0 0 360 170"><g stroke="#f6c77a" stroke-width="1.1" stroke-linecap="round"><path d="M92.3 157.6h8.6" opacity="0.8"/><path d="M191.2 150.1h5.3" opacity="0.8"/><path d="M47.3 149.3h5" opacity="0.7"/><path d="M131.7 160.2h7.1" opacity="0.9"/><path d="M182.6 157.6h8.3" opacity="0.5"/><path d="M159.8 166.6h6.8" opacity="0.5"/><path d="M259.1 152.8h5.9" opacity="0.8"/><path d="M354.4 160.1h6.4" opacity="0.7"/><path d="M-5.6 160.1h6.4" opacity="0.4"/><path d="M147.5 153.9h5.1" opacity="0.9"/><path d="M175 156.9h5.4" opacity="0.9"/><path d="M199.3 153h6.4" opacity="0.8"/><path d="M217.8 153.2h5" opacity="0.4"/><path d="M295.7 163.3h7.1" opacity="0.8"/><path d="M18.7 162.5h10.6" opacity="0.8"/><path d="M88.9 166.7h6.2" opacity="0.5"/><path d="M102.8 166.7h7.9" opacity="0.8"/><path d="M79.6 164.6h10.6" opacity="0.4"/><path d="M181.1 156.7h5.2" opacity="0.4"/><path d="M267.3 155.3h5.7" opacity="0.9"/><path d="M237.5 162h5.9" opacity="0.6"/><path d="M129.3 166.3h11.9" opacity="0.4"/><path d="M178 158.1h5.5" opacity="0.8"/><path d="M261.1 165.3h9.9" opacity="0.6"/><path d="M334.8 155h6.3" opacity="0.7"/><path d="M13.5 163.9h5.8" opacity="0.7"/><path d="M358 167.4h10.4" opacity="0.7"/><path d="M-2 167.4h10.4" opacity="0.7"/></g></symbol>
+<symbol id="ld-sparkle-b" viewBox="0 0 360 170"><g stroke="#fff1cf" stroke-width="0.9" stroke-linecap="round"><path d="M81.5 152.1h5.7" opacity="0.9"/><path d="M357.4 149h5" opacity="0.9"/><path d="M-2.6 149h5" opacity="0.7"/><path d="M275.1 158.3h6.4" opacity="0.6"/><path d="M188.2 151.3h5.9" opacity="0.7"/><path d="M328.7 153.6h6.2" opacity="0.4"/><path d="M277.3 152.9h5.4" opacity="0.8"/><path d="M97.6 155.3h7.6" opacity="0.5"/><path d="M140.6 165.7h8.6" opacity="0.4"/><path d="M329.3 151.4h5.1" opacity="0.9"/><path d="M125.6 155.3h6.9" opacity="0.7"/><path d="M290.9 157.2h6.2" opacity="0.8"/><path d="M353.8 161.1h10.3" opacity="0.5"/><path d="M-6.2 161.1h10.3" opacity="0.6"/><path d="M333.7 149.5h5.1" opacity="0.8"/><path d="M186.8 153h6.7" opacity="0.4"/><path d="M103.8 151.1h5.6" opacity="0.5"/><path d="M127.1 153.3h6.4" opacity="0.6"/><path d="M53.7 154.5h5.5" opacity="0.9"/><path d="M24.3 164.5h9.1" opacity="0.7"/></g></symbol>
+<symbol id="ld-wheel" viewBox="0 0 18 18"><g fill="none"><circle cx="9" cy="9" r="8.1" stroke="#0d2238" stroke-width="1.6"/><path d="M9 1.6v14.8M2.6 5.3l12.8 7.4M2.6 12.7l12.8-7.4" stroke="#c9d3de" stroke-width="0.45" opacity="0.85"/></g><circle cx="9" cy="9" r="1.2" fill="#0d2238"/></symbol>
+      </svg>
+      <div class="ride" aria-hidden="true">
+        <svg class="ride-back" viewBox="0 0 360 170" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ld-sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2d84d8"/>
+              <stop offset="0.42" stop-color="#6aa8de"/>
+              <stop offset="0.74" stop-color="#f2b766"/>
+              <stop offset="1" stop-color="#f7cf91"/>
+            </linearGradient>
+            <radialGradient id="ld-glow">
+              <stop offset="0" stop-color="#ffe3a8" stop-opacity="0.85"/>
+              <stop offset="1" stop-color="#ffd18a" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="360" height="170" fill="url(#ld-sky)"/>
+          <circle cx="262" cy="100" r="64" fill="url(#ld-glow)"/>
+          <circle cx="262" cy="100" r="11" fill="#fff2cf"/>
+          <rect y="124" width="360" height="12" fill="#173f35"/>
+        </svg>
+        <div class="ride-layer ld-far"><svg viewBox="0 0 360 170" preserveAspectRatio="none"><use href="#ld-far"/></svg><svg viewBox="0 0 360 170" preserveAspectRatio="none"><use href="#ld-far"/></svg></div>
+        <div class="ride-layer ld-near"><svg viewBox="0 0 360 170" preserveAspectRatio="none"><use href="#ld-near"/></svg><svg viewBox="0 0 360 170" preserveAspectRatio="none"><use href="#ld-near"/></svg><i class="beacon"></i><i class="beacon"></i></div>
+        <div class="ride-layer ld-trees"><svg viewBox="0 0 360 170" preserveAspectRatio="none"><use href="#ld-trees"/></svg><svg viewBox="0 0 360 170" preserveAspectRatio="none"><use href="#ld-trees"/></svg></div>
+        <svg class="ride-front" viewBox="0 0 360 170" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ld-lake" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2a6fae"/>
+              <stop offset="1" stop-color="#0b2f57"/>
+            </linearGradient>
+          </defs>
+          <rect y="134" width="360" height="12.4" fill="#cdb895"/>
+          <rect y="134" width="360" height="0.9" fill="#ead8b0"/>
+          <rect y="146.2" width="360" height="1.6" fill="#7d6c57"/>
+          <rect y="147.6" width="360" height="22.4" fill="url(#ld-lake)"/>
+          <g stroke="#ffd690" stroke-linecap="round"><path d="M248 151h28" stroke-width="1.6" opacity="0.8"/><path d="M252 155.5h20" stroke-width="1.4" opacity="0.65"/><path d="M255 160h14" stroke-width="1.2" opacity="0.5"/><path d="M258 164.5h8" stroke-width="1" opacity="0.35"/></g>
+        </svg>
+        <div class="ride-layer ld-dashes"><svg viewBox="0 0 360 170" preserveAspectRatio="none"><use href="#ld-dashes"/></svg><svg viewBox="0 0 360 170" preserveAspectRatio="none"><use href="#ld-dashes"/></svg></div>
+        <div class="ride-layer ld-sparkle-a"><svg viewBox="0 0 360 170" preserveAspectRatio="none"><use href="#ld-sparkle-a"/></svg><svg viewBox="0 0 360 170" preserveAspectRatio="none"><use href="#ld-sparkle-a"/></svg></div>
+        <div class="ride-layer ld-sparkle-b"><svg viewBox="0 0 360 170" preserveAspectRatio="none"><use href="#ld-sparkle-b"/></svg><svg viewBox="0 0 360 170" preserveAspectRatio="none"><use href="#ld-sparkle-b"/></svg></div>
+        <div class="rider">
+          <svg class="rider-part" viewBox="0 0 64 48"><ellipse cx="31" cy="47.3" rx="21" ry="1.3" fill="#0d2238" opacity="0.28"/></svg>
+          <svg class="wheel wheel-rear" viewBox="0 0 18 18"><use href="#ld-wheel"/></svg>
+          <svg class="wheel wheel-front" viewBox="0 0 18 18"><use href="#ld-wheel"/></svg>
+          <svg class="rider-part leg leg-back" viewBox="0 0 64 48"><path d="M25 20.5 31.5 28.5 29.4 37.6h2.4" fill="none" stroke="#2a3f57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="rider-part" viewBox="0 0 64 48">
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 38H29L25 22.5ZM29 38 43.4 24.5M25.4 23.4 42.8 22.6M42.6 21.2 48 38" stroke="#f6f5f2" stroke-width="1.7"/>
+              <circle cx="29" cy="38" r="2.6" stroke="#8895a6" stroke-width="0.9"/>
+              <path d="M22.6 20.8h5.4M42.6 21.2l2.6-1.6 1.8 1.6" stroke="#0d2238" stroke-width="1.8"/>
+            </g>
+          </svg>
+          <svg class="rider-part crank" viewBox="0 0 64 48"><path d="M29 34.2v7.6M27.6 34.2h2.8M27.6 41.8h2.8" stroke="#0d2238" stroke-width="1.2" stroke-linecap="round"/></svg>
+          <svg class="rider-part leg leg-front" viewBox="0 0 64 48"><path d="M25 20.5 31.5 28.5 29.4 37.6h2.4" fill="none" stroke="#0d2238" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="rider-part rider-body" viewBox="0 0 64 48">
+            <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+              <path d="M25.5 20 37 11" stroke="#e8483b" stroke-width="5.6"/>
+              <path d="M37 11.4 40.6 15.6 44.2 20.2" stroke="#c68863" stroke-width="2"/>
+              <path d="M36.6 11.2 39.4 14.4" stroke="#e8483b" stroke-width="2.6"/>
+            </g>
+            <circle cx="40.6" cy="6.6" r="3.3" fill="#c68863"/>
+            <path d="M36.9 6.4a3.8 3.6 0 0 1 7.5-.9z" fill="#f6f5f2"/>
+            <path d="M38.4 4.3h4" stroke="#2477cc" stroke-width="0.9" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="loader-title">Slop<span> Toronto</span></div>
+      <div class="loader-track is-indeterminate" aria-hidden="true"><span id="loading-progress" class="loader-fill"></span></div>
+      <div class="loader-ends" aria-hidden="true"><span>Humber Bay</span><span>Sugar Beach</span></div>
+      <div id="loading-status">Initializing WebGPURenderer &amp; TSL Shaders...</div>
+    </div>
+  </div>
+
+  <!-- 3D WebGPU Viewport Container -->
+  <main id="canvas-container" aria-label="3D interactive Slop Toronto viewport"></main>
+
+  <!-- Top-Left: Search, place card & directions (tour-guide.js) -->
+  <header class="hud hud-top-left">
+    <section id="nav-banner" class="nav-banner" hidden aria-live="polite">
+      <div class="nav-main">
+        <span id="nav-icon" class="nav-icon" aria-hidden="true"></span>
+        <div class="nav-text">
+          <div id="nav-dist" class="nav-dist"></div>
+          <div id="nav-instr" class="nav-instr"></div>
+        </div>
+      </div>
+      <div class="panel nav-sub">
+        <div id="nav-then" class="nav-then"></div>
+        <div class="nav-meta"><span id="nav-eta"></span><span id="nav-remaining"></span></div>
+        <div class="nav-actions">
+          <button id="nav-steps" class="btn btn-sm" type="button" title="All steps">Steps</button>
+          <button id="nav-autodrive" class="btn btn-sm" type="button" aria-pressed="false" title="Let the guide drive"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-steer"/></svg><span class="label">Tour Drive</span></button>
+          <button id="nav-end" class="btn btn-sm btn-danger" type="button">End</button>
+        </div>
+      </div>
+    </section>
+    <div id="search-box" class="panel search-box" role="search">
+      <a class="brand-home" href="./index.html" title="Slop Toronto · home" aria-label="Slop Toronto home"><img src="./assets/brand/slop-toronto-mark-36.webp" srcset="./assets/brand/slop-toronto-mark-36.webp 1x, ./assets/brand/slop-toronto-mark-36-2x.webp 2x" alt="" width="36" height="36" /></a>
+      <svg class="icon search-icon" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="place-search" class="search-input" type="text" placeholder="Search Toronto" aria-label="Search places, streets and districts in Toronto" autocomplete="off" spellcheck="false" />
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      <button id="search-clear" class="icon-btn search-clear" type="button" title="Clear" aria-label="Clear search"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <button id="btn-locate" class="icon-btn locate-btn" type="button" title="Use my real location" aria-label="Use my real location"><svg class="icon" aria-hidden="true"><use href="#i-gps"/></svg></button>
+      <span class="search-divider" aria-hidden="true"></span>
+      <button id="btn-directions" class="icon-btn directions-btn" type="button" title="Directions" aria-label="Directions"><svg class="icon" aria-hidden="true"><use href="#i-directions"/></svg></button>
+    </div>
+    <div id="search-results" class="panel ac-list" hidden></div>
+
+    <div id="locate-prompt" class="panel locate-prompt" hidden>
+      <svg class="icon" aria-hidden="true"><use href="#i-gps"/></svg>
+      <span>Are you in Toronto right now?</span>
+      <button id="locate-yes" class="btn btn-sm btn-primary" type="button">Use my location</button>
+      <button id="locate-no" class="icon-btn" type="button" aria-label="Not now"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+
+    <section id="loc-card" class="panel loc-card" hidden aria-live="polite">
+      <div class="pc-head">
+        <span id="loc-icon" class="loc-icon" aria-hidden="true"></span>
+        <div class="pc-titles">
+          <h2 id="loc-title">Your location</h2>
+          <div id="loc-sub" class="pc-sub"></div>
+          <div id="loc-acc" class="loc-acc"></div>
+        </div>
+        <button id="loc-close" class="icon-btn" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div id="loc-actions" class="pc-actions loc-actions"></div>
+    </section>
+
+    <section id="place-card" class="panel place-card" hidden aria-live="polite">
+      <div class="pc-head">
+        <span id="pc-icon" class="pc-icon" aria-hidden="true"></span>
+        <div class="pc-titles">
+          <h2 id="pc-name">Place</h2>
+          <div id="pc-sub" class="pc-sub"></div>
+        </div>
+        <button id="pc-close" class="icon-btn" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="pc-facts">
+        <div class="pc-fact"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-pin"/></svg><span id="pc-address"></span></div>
+        <div class="pc-fact"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-locate"/></svg><span id="pc-distance"></span></div>
+      </div>
+      <div id="pc-city-info" class="pc-city-info" hidden></div>
+      <div class="pc-actions">
+        <button id="pc-directions" class="btn btn-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-directions"/></svg>Directions</button>
+        <button id="pc-go" class="btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>Go there</button>
+        <button id="pc-map" class="btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg>Map</button>
+      </div>
+    </section>
+
+    <section id="directions-panel" class="panel directions" hidden aria-label="Directions">
+      <div class="dir-head">
+        <div class="travel-modes" role="group" aria-label="Travel by">
+          <button class="travel-btn active" data-travel="car" type="button" title="Drive"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg><span>Drive</span></button>
+          <button class="travel-btn" data-travel="walk" type="button" title="Walk"><svg class="icon" aria-hidden="true"><use href="#i-walk"/></svg><span>Walk</span></button>
+          <button class="travel-btn" data-travel="cycle" type="button" title="Cycle"><svg class="icon" aria-hidden="true"><use href="#i-bike"/></svg><span>Cycle</span></button>
+        </div>
+        <button id="dir-close" class="icon-btn" type="button" aria-label="Close directions"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="dir-fields">
+        <div class="dir-dots" aria-hidden="true"><span class="dot-from"></span><span class="dot-line"></span><span class="dot-to"></span></div>
+        <div class="dir-inputs">
+          <div class="dir-field"><input id="dir-from" type="text" placeholder="Choose starting point" aria-label="Starting point" autocomplete="off" spellcheck="false" /><div id="dir-from-results" class="panel ac-list" hidden></div></div>
+          <div class="dir-field"><input id="dir-to" type="text" placeholder="Choose destination" aria-label="Destination" autocomplete="off" spellcheck="false" /><div id="dir-to-results" class="panel ac-list" hidden></div></div>
+        </div>
+        <button id="dir-swap" class="icon-btn" type="button" title="Swap start and destination" aria-label="Swap start and destination"><svg class="icon" aria-hidden="true"><use href="#i-swap"/></svg></button>
+      </div>
+      <div id="dir-summary" class="dir-summary" hidden>
+        <div class="dir-totals"><span id="dir-time" class="dir-time"></span><span id="dir-dist" class="dir-dist"></span></div>
+        <div id="dir-via" class="dir-via"></div>
+        <div class="dir-actions">
+          <button id="dir-start" class="btn btn-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-directions"/></svg>Start</button>
+          <button id="dir-autodrive" class="btn" type="button" title="The guide drives you there, obeying the traffic lights"><svg class="icon" aria-hidden="true"><use href="#i-steer"/></svg>Tour Drive</button>
+        </div>
+      </div>
+      <div id="dir-status" class="dir-status">Choose a destination: a place, a street or a district</div>
+      <ol id="dir-steps" class="dir-steps"></ol>
+    </section>
+  </header>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Top-Right Toolbar: Time of Day, Teleport, Map & Clean View -->
+  <div class="hud hud-top-right">
+    <div id="hud-toolbar" class="panel toolbar">
+      <div class="time-switch" role="group" aria-label="Atmosphere &amp; time of day">
+        <button id="time-live" class="time-btn live-btn" data-live type="button" aria-pressed="false" title="Live: Toronto's time of day and weather right now">
+          <svg class="icon" aria-hidden="true"><use href="#i-live"/></svg><span class="seg-label">Live</span>
+        </button>
+        <button id="time-golden" class="time-btn active" data-time="golden" type="button" title="Golden Hour">
+          <svg class="icon" aria-hidden="true"><use href="#i-golden"/></svg><span class="seg-label">Golden Hour</span>
+        </button>
+        <button id="time-midday" class="time-btn" data-time="midday" type="button" title="Sunny Midday">
+          <svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg><span class="seg-label">Midday</span>
+        </button>
+        <button id="time-twilight" class="time-btn" data-time="twilight" type="button" title="Sunset">
+          <svg class="icon" aria-hidden="true"><use href="#i-twilight"/></svg><span class="seg-label">Sunset</span>
+        </button>
+        <button id="time-midnight" class="time-btn" data-time="midnight" type="button" title="Night · 23:00">
+          <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span class="seg-label">Night</span>
+        </button>
+      </div>
+      <span class="toolbar-divider" aria-hidden="true"></span>
+      <button id="btn-teleport" class="tool-btn" type="button" popovertarget="teleport-popover" title="Teleport the active player">
+        <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span class="tool-label">Sights</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+      <button id="btn-open-map" class="tool-btn" type="button" title="Full Toronto street map [M]">
+        <svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><span class="tool-label">Map</span><kbd>M</kbd>
+      </button>
+      <button id="btn-mp" class="tool-btn" type="button" title="Ride with a friend: copies a link to your own room" hidden>
+        <span class="mp-dot" aria-hidden="true"></span><span id="mp-count" class="tool-label">Just you</span>
+      </button>
+      <button id="btn-mp-leave" class="tool-btn icon-only" type="button" title="Leave this room for the public one" aria-label="Leave this room" hidden>&times;</button>
+      <button id="btn-help" class="tool-btn icon-only" type="button" title="Controls &amp; help [?]" aria-label="Controls and help">
+        <svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>
+      </button>
+      <span class="toolbar-divider" aria-hidden="true"></span>
+      <button id="btn-sound" class="tool-btn icon-only" type="button" title="Mute the sound [N]" aria-label="Mute sound" aria-pressed="true">
+        <svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg>
+      </button>
+      <button id="btn-toggle-hud" class="tool-btn icon-only" type="button" title="Clean view: hide the HUD [H]" aria-label="Hide HUD" aria-pressed="false">
+        <svg class="icon icon-hide" aria-hidden="true"><use href="#i-eye"/></svg><svg class="icon icon-show" aria-hidden="true"><use href="#i-eye-off"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Teleport Destinations (native popover: light-dismiss & Esc) -->
+  <div id="teleport-popover" class="popover" popover data-side="below" data-anchor="hud-toolbar" aria-label="Teleport the active player">
+    <div class="pop-title">Featured ride</div>
+    <button id="tp-ride504" class="pop-item tp-btn ride-btn" data-ride="504" type="button"><span class="pop-name">Ride the 504 along King</span><span class="pop-sub">Board a King streetcar · sit back &amp; watch the city</span></button>
+    <button class="pop-item tp-btn ride-btn" data-ride="subway" type="button"><span class="pop-name">Ride the subway across the Don Valley</span><span class="pop-sub">Castle Frank ↔ Broadview · Line 2</span></button>
+    <button class="pop-item tp-btn ride-btn" data-ride="1" type="button"><span class="pop-name">Ride the subway under Yonge</span><span class="pop-sub">Queen ↔ King · Line 1 · walk down from the street</span></button>
+    <div class="pop-title">Go to a sight</div>
+    <button id="tp-humberArch" class="pop-item tp-btn" data-teleport="humberArch" type="button"><span class="pop-name">Humber Bay Arch Bridge</span><span class="pop-sub">Martin Goodman Trail · Humber Bay</span></button>
+    <button id="tp-cnTower" class="pop-item tp-btn" data-teleport="cnTower" type="button"><span class="pop-name">CN Tower</span><span class="pop-sub">Bremner Blvd · Entertainment District</span></button>
+    <button id="tp-rogersCentre" class="pop-item tp-btn" data-teleport="rogersCentre" type="button"><span class="pop-name">Rogers Centre</span><span class="pop-sub">Blue Jays Way · Entertainment District</span></button>
+    <button id="tp-unionStation" class="pop-item tp-btn" data-teleport="unionStation" type="button"><span class="pop-name">Union Station</span><span class="pop-sub">Front St · Financial District</span></button>
+    <button id="tp-cityHall" class="pop-item tp-btn" data-teleport="cityHall" type="button"><span class="pop-name">City Hall &amp; Nathan Phillips Square</span><span class="pop-sub">Queen St W · Downtown</span></button>
+    <button id="tp-harbourfront" class="pop-item tp-btn" data-teleport="harbourfront" type="button"><span class="pop-name">Harbourfront Centre</span><span class="pop-sub">Queens Quay W · Harbourfront</span></button>
+    <button id="tp-biidaasige" class="pop-item tp-btn" data-teleport="biidaasige" type="button"><span class="pop-name">Biidaasige Park</span><span class="pop-sub">Snowy Owl Theatre · Port Lands</span></button>
+    <button id="tp-distillery" class="pop-item tp-btn" data-teleport="distillery" type="button"><span class="pop-name">Distillery District</span><span class="pop-sub">Mill St · Corktown</span></button>
+    <button id="tp-rom" class="pop-item tp-btn" data-teleport="rom" type="button"><span class="pop-name">Royal Ontario Museum</span><span class="pop-sub">Bloor St W · Yorkville</span></button>
+    <button id="tp-legislature" class="pop-item tp-btn" data-teleport="legislature" type="button"><span class="pop-name">Queen's Park</span><span class="pop-sub">University Ave · Discovery District</span></button>
+  </div>
+
+  <!-- Bottom-Left: Street-Name Signs & Live GPS Radar Minimap -->
+  <div class="hud hud-bottom-left">
+    <div id="hud-location" class="location" aria-live="off"></div>
+    <aside id="minimap-card" class="panel radar" aria-label="Live street radar minimap" title="Open the full Toronto street map [M]">
+      <canvas id="minimap-canvas"></canvas>
+      <span class="radar-north" aria-hidden="true">N</span>
+      <kbd class="radar-key">M</kbd>
+    </aside>
+  </div>
+
+  <!-- Bottom-Center: Third-Person Mode Switcher & Controls Guide -->
+  <footer class="hud hud-bottom-center">
+    <!-- the streetcar at hand: board it [E] (a button on touch screens), or the stop to wait at -->
+    <button id="ride-prompt" class="panel ride-prompt" type="button" hidden><kbd>E</kbd><span id="ride-prompt-text"></span></button>
+    <div id="hud-controls-hint" class="controls-hint"></div>
+    <nav id="mode-switch" class="panel mode-switch" aria-label="Third-Person Navigation Mode">
+      <span class="mode-indicator" aria-hidden="true"></span>
+      <button id="mode-person" class="mode-btn" data-mode="person" type="button" title="Person [1]">
+        <svg class="icon" aria-hidden="true"><use href="#i-walk"/></svg><span class="mode-label">Walk</span><kbd>1</kbd>
+      </button>
+      <button id="mode-car" class="mode-btn active" data-mode="car" type="button" title="Car [2]">
+        <svg class="icon" aria-hidden="true"><use href="#i-car"/></svg><span class="mode-label">Drive</span><kbd>2</kbd>
+      </button>
+      <button id="mode-cyclist" class="mode-btn" data-mode="cyclist" type="button" title="Cyclist [3]">
+        <svg class="icon" aria-hidden="true"><use href="#i-bike"/></svg><span class="mode-label">Cycle</span><kbd>3</kbd>
+      </button>
+      <button id="mode-helicopter" class="mode-btn" data-mode="helicopter" type="button" title="Helicopter [4]">
+        <svg class="icon" aria-hidden="true"><use href="#i-heli"/></svg><span class="mode-label">Fly</span><kbd>4</kbd>
+      </button>
+    </nav>
+  </footer>
+
+  <!-- Top-Center: aboard a streetcar, its route, destination & next stop -->
+  <div class="hud hud-top-center">
+    <section id="ride-hud" class="panel ride-hud" hidden aria-live="polite" aria-label="Streetcar ride">
+      <div class="ride-head"><span id="ride-num" class="ride-num">504</span><span id="ride-route" class="ride-route"></span></div>
+      <div class="ride-next"><span id="ride-next-label" class="ride-next-label">Next stop</span><span id="ride-next" class="ride-next-name"></span></div>
+      <button id="ride-status" class="ride-status" type="button"></button>
+      <button id="subway-other-platform" class="ride-cancel" type="button" hidden>Change to the other platform</button>
+      <button id="ride-cancel" class="ride-cancel" type="button">Return to where I boarded</button>
+    </section>
+  </div>
+  <div id="ride-fade" class="ride-fade" aria-hidden="true"></div>
+
+  <!-- Center: the car's wreck notice while it waits to restart -->
+  <div id="hud-wrecked" class="wrecked" role="status" hidden>
+    <div class="wrecked-title">Wrecked</div>
+    <div class="wrecked-sub">Restarting in <span id="hud-wrecked-time">3</span>s</div>
+  </div>
+
+  <!-- Bottom-Right: Speed Cluster & Camera Switcher -->
+  <div class="hud hud-bottom-right">
+    <section id="hud-cluster" class="panel cluster" aria-label="Vehicle telemetry and camera">
+      <div class="gauge">
+        <div class="gauge-top">
+          <span id="hud-active-mode" class="gauge-label">Cyclist</span>
+          <span class="gauge-alt"><span class="gauge-alt-label">Alt</span> <span id="hud-altitude">0</span> m</span>
+        </div>
+        <div class="gauge-speed"><span id="hud-speed">0</span><span class="gauge-unit">km/h</span></div>
+        <div class="gauge-meter" aria-hidden="true"><span id="hud-speed-meter"></span></div>
+        <!-- the car's condition (crash damage, car mode only) -->
+        <div class="gauge-health">
+          <span class="gauge-health-label">Condition</span>
+          <div class="gauge-meter" role="meter" aria-label="Car condition" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="hud-health"><span id="hud-health-meter"></span></div>
+        </div>
+      </div>
+      <div id="camera-switch" class="camera-switch">
+        <button id="cam-prev" class="icon-btn" type="button" title="Previous camera" aria-label="Previous camera">
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+        </button>
+        <button id="cam-menu-btn" class="camera-current" type="button" popovertarget="camera-popover" title="All cameras [V cycles]">
+          <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg><span id="hud-active-camera">3rd-Person Chase</span><kbd>V</kbd>
+        </button>
+        <button id="cam-next" class="icon-btn" type="button" title="Next camera [V]" aria-label="Next camera">
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Touch input stays available in clean view; the map temporarily suspends it. -->
+  <section id="touch-controls" aria-label="Touch controls" hidden>
+    <div class="touch-movement">
+      <div id="touch-stick" role="group" aria-label="Movement joystick: drag up or down to move, left or right to turn">
+        <span class="touch-stick-axis" aria-hidden="true"></span>
+        <span id="touch-stick-knob" aria-hidden="true"></span>
+      </div>
+      <span class="touch-caption">Move &amp; steer</span>
+    </div>
+    <p class="touch-look-hint">Drag to look · Pinch to zoom</p>
+    <div class="touch-actions" role="group" aria-label="Hold to perform an action">
+      <button class="touch-action" data-touch-action="up" type="button" aria-label="Jump" aria-pressed="false" hidden>
+        <span aria-hidden="true">↑</span><span data-touch-label="up">Jump</span>
+      </button>
+      <button class="touch-action" data-touch-action="down" type="button" aria-label="Descend" aria-pressed="false" hidden>
+        <span aria-hidden="true">↓</span><span data-touch-label="down">Descend</span>
+      </button>
+      <button class="touch-action touch-boost" data-touch-action="boost" type="button" aria-label="Boost" aria-pressed="false">
+        <span aria-hidden="true">↟</span><span data-touch-label="boost">Boost</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- All Cameras: 3 Follow Cameras + Toronto's Landmark Vantage Points + Auto-Director Drone -->
+  <div id="camera-popover" class="popover" popover data-side="above" data-anchor="hud-cluster" data-align="hud-cluster" aria-label="Multiple Camera Angles">
+    <div class="pop-title">Follow</div>
+    <button id="cam-chase" class="pop-item cam-btn active" data-camera="chase" type="button"><span class="pop-name">3rd-Person Chase</span><kbd>5</kbd></button>
+    <button id="cam-action" class="pop-item cam-btn" data-camera="action" type="button"><span class="pop-name">Low-Angle Action</span><kbd>6</kbd></button>
+    <button id="cam-pov" class="pop-item cam-btn" data-camera="pov" type="button"><span class="pop-name">First-Person / Cockpit</span><kbd>7</kbd></button>
+    <button id="cam-torontoDirector" class="pop-item cam-btn" data-camera="torontoDirector" type="button"><span class="pop-name">CN Tower Two-Shot</span></button>
+    <div class="pop-title">Scenic</div>
+    <button id="cam-trail" class="pop-item cam-btn" data-camera="trail" type="button"><span class="pop-name">Martin Goodman Trail</span><kbd>8</kbd></button>
+    <button id="cam-islands" class="pop-item cam-btn" data-camera="islands" type="button"><span class="pop-name">Skyline from the Islands</span><kbd>9</kbd></button>
+    <button id="cam-cnTower" class="pop-item cam-btn" data-camera="cnTower" type="button"><span class="pop-name">CN Tower</span><kbd>0</kbd></button>
+    <button id="cam-cityHall" class="pop-item cam-btn" data-camera="cityHall" type="button"><span class="pop-name">City Hall</span></button>
+    <button id="cam-rom" class="pop-item cam-btn" data-camera="rom" type="button"><span class="pop-name">Royal Ontario Museum</span></button>
+    <button id="cam-unionStation" class="pop-item cam-btn" data-camera="unionStation" type="button"><span class="pop-name">Union Station</span></button>
+    <button id="cam-legislature" class="pop-item cam-btn" data-camera="legislature" type="button"><span class="pop-name">Queen's Park</span></button>
+    <button id="cam-sugarBeach" class="pop-item cam-btn" data-camera="sugarBeach" type="button"><span class="pop-name">Sugar Beach</span></button>
+    <button id="cam-humberBay" class="pop-item cam-btn" data-camera="humberBay" type="button"><span class="pop-name">Sunset over Humber Bay</span></button>
+    <button id="cam-skyline" class="pop-item cam-btn" data-camera="skyline" type="button"><span class="pop-name">Skyline from the Lake</span></button>
+    <button id="cam-drone" class="pop-item cam-btn" data-camera="drone" type="button"><span class="pop-name">Auto-Director Aerial</span></button>
+  </div>
+
+  <!-- Full-Screen Interactive Toronto Street Map ([M]) -->
+  <section id="fullmap-modal" class="fullmap-modal hidden" role="dialog" aria-modal="true" aria-label="Full interactive Toronto street map">
+    <div id="fullmap-canvas-wrap" class="fullmap-canvas-wrap">
+      <canvas id="fullmap-canvas"></canvas>
+    </div>
+
+    <div class="fullmap-header">
+      <div class="panel fullmap-title">
+        <img class="map-logo" src="./assets/brand/slop-toronto-mark-36.webp" srcset="./assets/brand/slop-toronto-mark-36.webp 1x, ./assets/brand/slop-toronto-mark-36-2x.webp 2x" alt="" width="36" height="36" />
+        <div>
+          <h2>Slop<span> Toronto</span> Map</h2>
+          <p id="fullmap-player-info" class="fullmap-subtitle">You are by Union Station</p>
+        </div>
+      </div>
+      <label class="panel fullmap-search-wrap">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="fullmap-search" class="fullmap-search" type="text" placeholder="Search places, streets &amp; districts: Queens Quay, CN Tower, café…" aria-label="Search places, streets and districts" autocomplete="off" spellcheck="false" />
+        <div id="fullmap-search-results" class="panel ac-list" hidden></div>
+      </label>
+      <button id="close-fullmap-btn" class="panel tool-btn fullmap-close" type="button" title="Close map [M / Esc]">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg><span class="tool-label">Close</span><kbd>Esc</kbd>
+      </button>
+    </div>
+
+    <div class="map-controls">
+      <div class="panel map-compass" title="True north · the map is drawn along downtown Toronto's street grid, about 17° west of it">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <g id="map-compass-needle">
+            <path d="M22 9.5 25.6 22h-7.2z" fill="#f05a4f"/>
+            <path d="M22 34.5 25.6 22h-7.2z" fill="rgba(255,255,255,0.72)"/>
+            <text x="22" y="8" text-anchor="middle">N</text>
+          </g>
+        </svg>
+      </div>
+      <div class="panel map-zoom">
+        <button id="map-zoom-in" class="icon-btn" type="button" title="Zoom in" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        <button id="map-zoom-out" class="icon-btn" type="button" title="Zoom out" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+      </div>
+      <div class="panel map-zoom">
+        <button id="map-real-location" class="icon-btn" type="button" title="Where I really am" aria-label="Show my real location"><svg class="icon" aria-hidden="true"><use href="#i-gps"/></svg></button>
+        <button id="map-center-player" class="icon-btn" type="button" title="Street view around your character" aria-label="Center on player"><svg class="icon" aria-hidden="true"><use href="#i-locate"/></svg></button>
+        <button id="map-view-all" class="icon-btn" type="button" title="The whole city (Humber Bay to the Distillery District)" aria-label="Fit the whole city"><svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg></button>
+      </div>
+    </div>
+
+    <div class="fullmap-footer">
+      <div class="panel fullmap-status">
+        <span id="fullmap-hover-info">Click a place for directions · Drag to pan · Scroll to zoom</span>
+      </div>
+    </div>
+
+    <div id="map-context" class="panel map-context" hidden>
+      <div class="ctx-head">
+        <div><div id="ctx-title" class="ctx-title"></div><div id="ctx-sub" class="ctx-sub"></div></div>
+        <button id="ctx-close" class="icon-btn" type="button" aria-label="Close"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="ctx-actions">
+        <button id="ctx-dir-to" class="btn btn-primary btn-sm" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-directions"/></svg>Directions to here</button>
+        <button id="ctx-dir-from" class="btn btn-sm" type="button">From here</button>
+        <button id="ctx-teleport" class="btn btn-sm" type="button">Go there</button>
+        <button id="ctx-details" class="btn btn-sm" type="button">Details</button>
+      </div>
+    </div>
+
+    <div class="panel fullmap-legend">
+      <span class="legend-item"><span class="legend-swatch player-swatch"></span>You</span>
+      <span class="legend-item"><span class="legend-swatch real-swatch"></span>Real location</span>
+      <span class="legend-item"><span class="legend-swatch landmark-swatch"></span>Landmark</span>
+      <span class="legend-item"><span class="legend-swatch gps-swatch"></span>Route</span>
+      <span class="legend-item"><span class="legend-swatch place-swatch"></span>Named place</span>
+      <span class="legend-item"><span class="legend-swatch bridge-swatch"></span>Expressway / Flyover</span>
+      <span class="legend-item"><span class="legend-swatch bridge-swatch" style="background:#22b35e"></span>Cycle track</span>
+      <span class="legend-item"><span class="legend-swatch bridge-swatch" style="background:#8fd16a"></span>Bike lane</span>
+      <span class="legend-item"><span class="legend-swatch bridge-swatch" style="background:#c4844a"></span>Trail</span>
+      <span class="legend-item"><span class="legend-swatch bridge-swatch" style="background:#f2a33a"></span>Sharrows</span>
+      <span id="fullmap-counts" class="legend-counts"></span>
+    </div>
+  </section>
+
+  <!-- Controls & help ([?] / F1) -->
+  <div id="help-modal" class="help-modal" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="panel help-card">
+      <div class="help-head">
+        <h2 id="help-title">How to explore Toronto</h2>
+        <button id="help-close" class="icon-btn" type="button" aria-label="Close help"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="help-grid">
+        <section class="help-sec">
+          <h3><svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>Find &amp; go</h3>
+          <ul>
+            <li><kbd>/</kbd> Search places, streets, districts, or a kind of place: “hotel”, “bank”, “pharmacy”</li>
+            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-directions"/></svg> Directions from anywhere to anywhere, by car, on foot or by bicycle</li>
+            <li><b>Start</b> for turn-by-turn guidance, or <b>Tour Drive</b> and the guide takes you there</li>
+            <li><kbd>M</kbd> The map: click any spot for directions, <b>Go there</b> to jump</li>
+          </ul>
+        </section>
+        <section class="help-sec help-touch">
+          <h3><svg class="icon icon-sm" aria-hidden="true"><use href="#i-walk"/></svg>Touch controls</h3>
+          <ul>
+            <li>Joystick (bottom left): push up to go, down to brake or reverse, sideways to steer</li>
+            <li>Drag anywhere else to look around · pinch to zoom</li>
+            <li><b>Boost</b> to speed up · <b>Jump</b> / <b>Up</b> / <b>Down</b> appear in the modes that use them</li>
+            <li>The buttons at the bottom switch between Walk, Drive, Cycle and Fly</li>
+          </ul>
+        </section>
+        <section class="help-sec" data-help-mode="person">
+          <h3><svg class="icon icon-sm" aria-hidden="true"><use href="#i-walk"/></svg>Walk <kbd>1</kbd></h3>
+          <ul><li><kbd>W</kbd><kbd>S</kbd> or <kbd>↑</kbd><kbd>↓</kbd> Walk</li><li><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> Turn</li><li><kbd>Shift</kbd> Run · <kbd>Space</kbd> Jump</li><li><kbd>R</kbd> Stuck? Back to the nearest road</li></ul>
+        </section>
+        <section class="help-sec" data-help-mode="car">
+          <h3><svg class="icon icon-sm" aria-hidden="true"><use href="#i-car"/></svg>Drive <kbd>2</kbd></h3>
+          <ul><li><kbd>W</kbd> Accelerate · <kbd>S</kbd> Brake / reverse</li><li><kbd>A</kbd><kbd>D</kbd> Steer · <kbd>Space</kbd> Handbrake</li><li><kbd>Shift</kbd> Floor it · traffic drives on the right</li><li><kbd>B</kbd> Horn · <kbd>R</kbd> Back to the road</li></ul>
+        </section>
+        <section class="help-sec" data-help-mode="cyclist">
+          <h3><svg class="icon icon-sm" aria-hidden="true"><use href="#i-bike"/></svg>Cycle <kbd>3</kbd></h3>
+          <ul><li><kbd>W</kbd> Pedal · <kbd>S</kbd> Brake</li><li><kbd>A</kbd><kbd>D</kbd> Lean &amp; turn</li><li><kbd>Shift</kbd> Sprint · <kbd>B</kbd> Bell</li><li><kbd>R</kbd> Stuck? Back to the nearest road</li></ul>
+        </section>
+        <section class="help-sec" data-help-mode="helicopter">
+          <h3><svg class="icon icon-sm" aria-hidden="true"><use href="#i-heli"/></svg>Fly <kbd>4</kbd></h3>
+          <ul><li><kbd>W</kbd><kbd>S</kbd> Pitch · <kbd>A</kbd><kbd>D</kbd> Yaw</li><li><kbd>Space</kbd>/<kbd>E</kbd> Up · <kbd>Q</kbd>/<kbd>C</kbd> Down</li><li><kbd>Shift</kbd> Boost</li></ul>
+        </section>
+        <section class="help-sec" data-help-mode="streetcar">
+          <h3><svg class="icon icon-sm" aria-hidden="true"><use href="#i-bus"/></svg>Ride a streetcar</h3>
+          <ul><li>Walking or cycling, at a stop: <kbd>E</kbd> boards the car with its doors open</li><li><kbd>E</kbd> at a stop gets off · between stops, requests the next</li><li><kbd>V</kbd> Seat / chase view · drag to look round</li><li>Sights menu: <b>Ride the 504 along King</b></li></ul>
+        </section>
+        <section class="help-sec" data-help-mode="subway">
+          <h3>Ride Line 2</h3>
+          <ul><li>Sights: <b>Ride the subway across the Don Valley</b></li><li><kbd>E</kbd> enters a supported station, boards an open train or gets off at arrival</li><li>Castle Frank ↔ Broadview · use the other-platform button to return</li><li><kbd>V</kbd> Seat / exterior view on the viaduct</li></ul>
+        </section>
+        <section class="help-sec help-keys">
+          <h3><svg class="icon icon-sm" aria-hidden="true"><use href="#i-camera"/></svg>Look &amp; view</h3>
+          <ul><li>Drag to orbit · scroll to zoom</li><li><kbd>V</kbd> Next camera · <kbd>5</kbd>–<kbd>0</kbd> Cameras &amp; sights</li><li><kbd>H</kbd> Clean view · <kbd>?</kbd> This help</li><li><kbd>N</kbd> Sound on / off</li></ul>
+        </section>
+      </div>
+      <p class="ac-attribution">Place search by <img src="./assets/geocoder/cesium-ion.png" alt="Cesium ion"> <img src="./assets/geocoder/bing.png" alt="Microsoft Bing"></p>
+      <p class="help-foot">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> (ODbL) and City of Toronto Open Data (Open Government Licence – Toronto). Built on <a href="https://github.com/mrdoob/slop-newyork" target="_blank" rel="noopener noreferrer">Slop New York</a> by mrdoob and Abuja Tour (MIT). <a href="./index.html#credits">All credits</a>. Contact: <a href="mailto:john@sloptoronto.ca">john@sloptoronto.ca</a>. Storefront signs show each shop's name, not its trademarked logo. <span class="help-fps">three.js WebGPU · <span id="hud-fps" class="fps-ok">60</span> fps</span></p>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three/webgpu';
+    import * as TSL from 'three/tsl';
+    import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+    import { ssr } from 'three/addons/tsl/display/SSRNode.js';
+    import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+    import { smaa } from 'three/addons/tsl/display/SMAANode.js';
+    import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+    import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
+    import { SunLight } from 'three/addons/lights/SunLight.js';
+    import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
+    import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+    import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+    import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+    import * as intersectionSearch from './js/search-intersections.js';
+    import * as StylizedWater from './js/stylized-water.js';
+
+    window.CITY = {
+      THREE,
+      TSL,
+      PostFX: { bloom, ssr, fxaa, smaa },
+      StylizedWater,
+      intersectionSearch,
+      Addons: {
+        mergeGeometries,
+        mergeVertices,
+        SkyMesh,
+        SunLight,
+        SunLightNode,
+        ClusteredLighting,
+        GLTFLoader,
+        MeshoptDecoder,
+        KTX2Loader,
+        SkeletonUtils
+      }
+    };
+
+    // The quality tier (js/quality.js, the first script) reads the GPU before anything is built: a capability probe of
+    // the adapter, not the user agent
+    // (never waiting more than 3 s for it: the probe must not hold up the city)
+    window.CITY.gpuAdapter = navigator.gpu
+      ? await Promise.race([
+        navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null),
+        new Promise((resolve) => setTimeout(() => resolve(null), 3000))
+      ])
+      : null;
+
+    Object.assign(window.CITY, await cityGeo); // { GEO, POLES, PARKED_CARS }
+    if (cityLidarCells) window.CITY.LIDAR_TREES_CELLS = await cityLidarCells; // (the index and its cells, or { error })
+
+    for (const src of cityAppScripts) {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      document.head.appendChild(s);
+    }
+  </script>
+</body>
+</html>

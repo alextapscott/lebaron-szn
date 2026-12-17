@@ -1,0 +1,50 @@
+[
+ {
+  "name": "annex-side",
+  "mode": "person",
+  "wait": 14000,
+  "js": "(() => { const a = window.__CITY_APP; const p = { x: -918.881131, z: -2995.071352 }; const t = { x: -935.293406, z: -2995.320022 }; a.teleportTo(p.x, p.z, 0); a.cameraSystem.cinema = () => ({ pos: [p.x, 1.7, p.z], look: [t.x, 2.0, t.z], fov: 62 }); })()"
+ },
+ {
+  "name": "annex-bike",
+  "mode": "person",
+  "wait": 14000,
+  "js": "(() => { const a = window.__CITY_APP; const p = { x: -910.018512, z: -2985.936037 }; const t = { x: -935.293406, z: -2995.320022 }; a.teleportTo(p.x, p.z, 0); a.cameraSystem.cinema = () => ({ pos: [p.x, 1.45, p.z], look: [t.x, 2.0, t.z], fov: 70 }); })()"
+ },
+ {
+  "name": "cabbagetown-side",
+  "mode": "person",
+  "wait": 14000,
+  "js": "(() => { const a = window.__CITY_APP; const p = { x: 1898.548860, z: -1583.526058 }; const t = { x: 1911.548865, z: -1583.654771 }; a.teleportTo(p.x, p.z, 0); a.cameraSystem.cinema = () => ({ pos: [p.x, 1.7, p.z], look: [t.x, 2.0, t.z], fov: 62 }); })()"
+ },
+ {
+  "name": "cabbagetown-bike",
+  "mode": "person",
+  "wait": 14000,
+  "js": "(() => { const a = window.__CITY_APP; const p = { x: 1889.460196, z: -1592.436512 }; const t = { x: 1911.548865, z: -1583.654771 }; a.teleportTo(p.x, p.z, 0); a.cameraSystem.cinema = () => ({ pos: [p.x, 1.45, p.z], look: [t.x, 2.0, t.z], fov: 70 }); })()"
+ },
+ {
+  "name": "leslieville-side",
+  "mode": "person",
+  "wait": 14000,
+  "js": "(() => { const a = window.__CITY_APP; const p = { x: 3630.888773, z: -651.323072 }; const t = { x: 3644.264370, z: -651.144731 }; a.teleportTo(p.x, p.z, 0); a.cameraSystem.cinema = () => ({ pos: [p.x, 1.7, p.z], look: [t.x, 2.0, t.z], fov: 62 }); })()"
+ },
+ {
+  "name": "leslieville-bike",
+  "mode": "person",
+  "wait": 14000,
+  "js": "(() => { const a = window.__CITY_APP; const p = { x: 3622.009563, z: -660.442261 }; const t = { x: 3644.264370, z: -651.144731 }; a.teleportTo(p.x, p.z, 0); a.cameraSystem.cinema = () => ({ pos: [p.x, 1.45, p.z], look: [t.x, 2.0, t.z], fov: 70 }); })()"
+ },
+ {
+  "name": "riverdale-side",
+  "mode": "person",
+  "wait": 14000,
+  "js": "(() => { const a = window.__CITY_APP; const p = { x: 3395.532508, z: -1974.713573 }; const t = { x: 3395.114480, z: -1960.918661 }; a.teleportTo(p.x, p.z, 0); a.cameraSystem.cinema = () => ({ pos: [p.x, 1.7, p.z], look: [t.x, 2.0, t.z], fov: 62 }); })()"
+ },
+ {
+  "name": "riverdale-bike",
+  "mode": "person",
+  "wait": 14000,
+  "js": "(() => { const a = window.__CITY_APP; const p = { x: 3404.800981, z: -1983.436841 }; const t = { x: 3395.114480, z: -1960.918661 }; a.teleportTo(p.x, p.z, 0); a.cameraSystem.cinema = () => ({ pos: [p.x, 1.45, p.z], look: [t.x, 2.0, t.z], fov: 70 }); })()"
+ }
+]
