@@ -47,7 +47,7 @@ function woodPanelTexture(flip) {
     g.save();
     g.beginPath(); g.roundRect(f, f, W - 2 * f, H - 2 * f, 16); g.clip();
     const grad = g.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#7a4a24'); grad.addColorStop(0.5, '#8d5a2e'); grad.addColorStop(1, '#6e4120');
+    grad.addColorStop(0, '#5e3519'); grad.addColorStop(0.5, '#6f4322'); grad.addColorStop(1, '#532e15');
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 260; i++) {
       const y = r() * H, amp = 2 + r() * 7, per = 120 + r() * 500, ph = r() * 6.28;
@@ -122,6 +122,131 @@ function stripeTexture(bg, fg, n, vertical = true) {
   });
 }
 
+// ---------- the dashboard's faces (from photos of the car's own dash) ----------
+function burlTexture() {
+  return canvasTex(1024, 128, (g, W, H) => {
+    const r = rng(77);
+    g.fillStyle = '#2a1408'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 900; i++) { // burl: knots and swirling figure
+      const x = r() * W, y = r() * H, rad = 2 + r() * 14;
+      g.strokeStyle = `rgba(${80 + r() * 50 | 0},${38 + r() * 26 | 0},${12 + r() * 12 | 0},${0.18 + r() * 0.3})`;
+      g.lineWidth = 0.8 + r() * 1.6;
+      g.beginPath(); g.ellipse(x, y, rad * (1 + r()), rad, r() * 3, 0, Math.PI * (1 + r())); g.stroke();
+    }
+    for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(30,12,4,${0.3 + r() * 0.4})`; g.beginPath(); g.arc(r() * W, r() * H, 1 + r() * 2.5, 0, 7); g.fill(); }
+    const gl = g.createLinearGradient(0, 0, 0, H); gl.addColorStop(0, 'rgba(255,220,170,.18)'); gl.addColorStop(0.5, 'rgba(0,0,0,0)'); gl.addColorStop(1, 'rgba(0,0,0,.25)');
+    g.fillStyle = gl; g.fillRect(0, 0, W, H);
+  });
+}
+function clusterTexture() {
+  return canvasTex(1024, 300, (g, W, H) => {
+    g.fillStyle = '#121212'; g.fillRect(0, 0, W, H);
+    const dial = (cx, cy, R, max, step, label, needle) => {
+      g.fillStyle = '#050505'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+      g.strokeStyle = '#b9b9b9'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
+      const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+      for (let v = 0; v <= max; v += step / 2) {
+        const a = a0 + (a1 - a0) * v / max, major = v % step === 0;
+        g.strokeStyle = '#f2f2f2'; g.lineWidth = major ? 4 : 2;
+        g.beginPath(); g.moveTo(cx + Math.cos(a) * R * (major ? 0.78 : 0.85), cy + Math.sin(a) * R * (major ? 0.78 : 0.85));
+        g.lineTo(cx + Math.cos(a) * R * 0.93, cy + Math.sin(a) * R * 0.93); g.stroke();
+        if (major) { g.fillStyle = '#f2f2f2'; g.font = `bold ${R * 0.16 | 0}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText(String(v), cx + Math.cos(a) * R * 0.6, cy + Math.sin(a) * R * 0.6); }
+      }
+      g.fillStyle = '#d0d0d0'; g.font = `${R * 0.12 | 0}px Arial`; g.fillText(label, cx, cy + R * 0.42);
+      const na = a0 + (a1 - a0) * needle;
+      g.strokeStyle = '#ff5a1f'; g.lineWidth = 6; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(na) * R * 0.86, cy + Math.sin(na) * R * 0.86); g.stroke();
+      g.fillStyle = '#222'; g.beginPath(); g.arc(cx, cy, R * 0.09, 0, 7); g.fill();
+    };
+    dial(300, 150, 128, 120, 20, 'MPH  km/h', 0.05);
+    dial(640, 150, 128, 7, 1, 'RPM x1000', 0.12);
+    // the small gauges between and beside: fuel, temp, volts, oil
+    for (const [x, y] of [[470, 85], [470, 215], [860, 85], [860, 215], [110, 150]]) {
+      g.fillStyle = '#050505'; g.beginPath(); g.arc(x, y, 46, 0, 7); g.fill(); g.strokeStyle = '#9a9a9a'; g.lineWidth = 3; g.stroke();
+      g.strokeStyle = '#ff5a1f'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y + 10); g.lineTo(x - 22, y - 18); g.stroke();
+    }
+  });
+}
+// The digital cluster (the LeBaron's electronic dash): green vacuum-fluorescent figures for the speed, a bar graph for
+// the revs, fuel and temperature bars. A live canvas, redrawn when the numbers change (cluster.update)
+function createLcdCluster() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 300;
+  const g = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const GREEN = '#5dff9b', DIM = 'rgba(93,255,155,0.09)';
+  let last = '';
+  function draw(kmh, rpm, gear) {
+    const key = `${kmh}|${Math.round(rpm / 250)}|${gear}`;
+    if (key === last) return;
+    last = key;
+    g.fillStyle = '#020a05'; g.fillRect(0, 0, 1024, 300);
+    g.strokeStyle = '#1d3a26'; g.lineWidth = 6; g.strokeRect(6, 6, 1012, 288);
+    g.shadowColor = GREEN; g.shadowBlur = 18;
+    // the speed, big, with ghost segments behind it like a real VFD
+    g.font = 'bold 170px "Courier New", monospace'; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+    g.fillStyle = DIM; g.fillText('888', 520, 225);
+    g.fillStyle = GREEN; g.fillText(String(kmh).padStart(3, ' '), 520, 225);
+    g.font = 'bold 34px Arial'; g.textAlign = 'left'; g.fillText('KM/H', 535, 225);
+    // revs: 30 segments across the top, the last few red
+    const n = 30, lit = Math.round(n * Math.min(1, rpm / 6000));
+    for (let i = 0; i < n; i++) {
+      const x = 60 + i * 30, h = 14 + i * 1.3;
+      g.fillStyle = i < lit ? (i > 24 ? '#ff5a3a' : GREEN) : DIM;
+      g.fillRect(x, 58 - h, 22, h);
+    }
+    g.font = 'bold 22px Arial'; g.fillStyle = GREEN; g.fillText('RPM x1000', 60, 86);
+    // gear, fuel, temp
+    g.font = 'bold 46px Arial'; g.textAlign = 'center';
+    for (const [i, l] of ['P', 'R', 'N', 'D', '2', '1'].entries()) { g.fillStyle = l === gear ? GREEN : DIM; g.fillText(l, 700 + i * 50, 140); }
+    for (const [row, label, v] of [[0, 'FUEL', 0.72], [1, 'TEMP', 0.5]]) {
+      g.font = 'bold 22px Arial'; g.textAlign = 'left'; g.fillStyle = GREEN; g.fillText(label, 690, 190 + row * 50);
+      for (let i = 0; i < 12; i++) { g.fillStyle = i < Math.round(12 * v) ? GREEN : DIM; g.fillRect(770 + i * 18, 172 + row * 50, 12, 22); }
+    }
+    g.shadowBlur = 0;
+    tex.needsUpdate = true;
+  }
+  draw(0, 850, 'P');
+  return { texture: tex, update: (kmh, rpm, gear) => draw(Math.max(0, Math.min(199, Math.round(kmh))), rpm, gear) };
+}
+function radioTexture() {
+  return canvasTex(512, 200, (g, W, H) => {
+    const sv = g.createLinearGradient(0, 0, 0, H); sv.addColorStop(0, '#e9eaec'); sv.addColorStop(1, '#a9acb0');
+    g.fillStyle = sv; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#7b7e82'; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, H - 8);
+    g.fillStyle = '#0b1a0f'; g.fillRect(205, 40, 150, 52); // the display
+    g.fillStyle = '#58ff9a'; g.font = 'bold 40px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('9:45', 280, 68);
+    g.fillStyle = '#3a3d40'; g.fillRect(205, 108, 150, 20); // cassette slot
+    g.fillStyle = '#111'; g.fillRect(212, 116, 136, 4);
+    for (const x of [60, 450]) { // the knobs
+      const k = g.createRadialGradient(x - 8, 70, 4, x, 78, 34); k.addColorStop(0, '#ffffff'); k.addColorStop(1, '#8a8d91');
+      g.fillStyle = k; g.beginPath(); g.arc(x, 78, 30, 0, 7); g.fill();
+    }
+    for (let i = 0; i < 5; i++) { // the equalizer's sliders
+      const x = 118 + i * 17; g.fillStyle = '#55585c'; g.fillRect(x, 50, 4, 80); g.fillStyle = '#f4f4f4'; g.fillRect(x - 5, 70 + (i % 3) * 14, 14, 9);
+    }
+    for (let i = 0; i < 6; i++) { g.fillStyle = '#d4d6d8'; g.fillRect(150 + i * 38, 150, 30, 24); g.strokeStyle = '#6b6e72'; g.lineWidth = 2; g.strokeRect(150 + i * 38, 150, 30, 24); }
+    g.fillStyle = '#333'; g.font = 'bold 15px Arial'; g.textAlign = 'left'; g.fillText('INFINITY', 380, 26);
+  });
+}
+function climateTexture() {
+  return canvasTex(512, 150, (g, W, H) => {
+    const sv = g.createLinearGradient(0, 0, 0, H); sv.addColorStop(0, '#dcdee0'); sv.addColorStop(1, '#9fa2a6');
+    g.fillStyle = sv; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#74777b'; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, H - 8);
+    for (let i = 0; i < 7; i++) { g.fillStyle = '#eef0f2'; g.fillRect(40 + i * 42, 52, 34, 26); g.strokeStyle = '#5d6064'; g.lineWidth = 2; g.strokeRect(40 + i * 42, 52, 34, 26); }
+    g.fillStyle = '#2a2d30'; g.fillRect(40, 96, 290, 8);
+    const k = g.createRadialGradient(415, 68, 4, 420, 75, 38); k.addColorStop(0, '#fff'); k.addColorStop(1, '#7d8084');
+    g.fillStyle = k; g.beginPath(); g.arc(420, 75, 34, 0, 7); g.fill();
+  });
+}
+function ventTexture() {
+  return canvasTex(128, 128, (g, W) => {
+    g.fillStyle = '#9b9ea2'; g.fillRect(0, 0, W, W);
+    g.fillStyle = '#121212'; g.fillRect(10, 10, W - 20, W - 20);
+    for (let y = 18; y < W - 14; y += 12) { g.fillStyle = '#2e2e2e'; g.fillRect(14, y, W - 28, 5); }
+  });
+}
+
 // ---------- geometry helpers ----------
 const box = (w, h, d, mat, x, y, z) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -193,8 +318,8 @@ function buildLeBaron({ plateTexture = null } = {}) {
   const root = new THREE.Group();
   root.name = 'LeBaronTownAndCountry';
 
-  const paint = new THREE.MeshPhysicalMaterial({ color: 0x050608, metalness: 0.1, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.12 });
-  paint.envMapIntensity = 0.35;
+  const paint = new THREE.MeshPhysicalMaterial({ color: 0x030405, metalness: 0, roughness: 0.55, clearcoat: 0.12, clearcoatRoughness: 0.35, specularIntensity: 0.18 });
+  paint.envMapIntensity = 0.06;
   const chrome = new THREE.MeshStandardMaterial({ color: 0xe6e9ec, metalness: 1, roughness: 0.1 });
   const bumperGrey = new THREE.MeshStandardMaterial({ color: 0x3d4043, metalness: 0.15, roughness: 0.55 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.85 });
@@ -324,9 +449,9 @@ function buildLeBaron({ plateTexture = null } = {}) {
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(wsW, wsH), glass);
   pane.position.y = wsH / 2;
   ws.add(pane);
-  ws.add(box(wsW + 0.06, 0.05, 0.05, chrome, 0, wsH, 0));
-  for (const s of [1, -1]) ws.add(box(0.05, wsH, 0.05, chrome, s * (wsW / 2 + 0.01), wsH / 2, 0));
-  ws.add(box(0.15, 0.04, 0.015, rubber, 0, wsH - 0.07, -0.03)); // mirror
+  ws.add(box(wsW + 0.04, 0.03, 0.03, chrome, 0, wsH, 0));
+  for (const s of [1, -1]) ws.add(box(0.03, wsH, 0.03, chrome, s * (wsW / 2 + 0.01), wsH / 2, 0));
+  ws.add(box(0.12, 0.03, 0.012, rubber, 0, wsH - 0.06, -0.03)); // mirror
   root.add(ws);
   for (const s of [1, -1]) { // door mirrors
     const mirror = box(0.1, 0.08, 0.14, paint, s * (L.halfWidth + 0.08), L.beltY + 0.07, L.cowlZ - 0.12);
@@ -337,37 +462,92 @@ function buildLeBaron({ plateTexture = null } = {}) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(L.halfWidth * 2 - 0.14, L.cowlZ - L.deckZ), carpet);
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, L.floorY + 0.005, (L.cowlZ + L.deckZ) / 2);
   root.add(floor);
-  const dash = box(L.halfWidth * 2 - 0.14, 0.2, 0.3, leather, 0, 0.78, L.cowlZ - 0.12);
-  root.add(dash);
-  root.add(box(L.halfWidth * 2 - 0.16, 0.03, 0.3, new THREE.MeshStandardMaterial({ color: 0x2a2621, roughness: 0.8 }), 0, 0.885, L.cowlZ - 0.12)); // dash top
-  root.add(box(0.36, 0.07, 0.02, new THREE.MeshStandardMaterial({ color: 0x0c0f0d, emissive: 0x2bff8a, emissiveIntensity: 0.04 }), 0.37, 0.84, L.cowlZ - 0.275)); // the digital cluster
+  // the dashboard, after photos of the car's own: a tan pad with a rolled lip, a band of burl walnut across its face, analog
+  // speedometer and tachometer in a dark cluster, the silver cassette stereo with its green clock and the climate panel
+  // under it, louvered vents and the glovebox. Its faces look back at the driver (-z)
+  const faceZ = L.cowlZ - 0.27;
+  const dashMat = new THREE.MeshStandardMaterial({ color: 0xcdb28a, roughness: 0.7 });
+  root.add(box(L.halfWidth * 2 - 0.14, 0.22, 0.3, dashMat, 0, 0.77, L.cowlZ - 0.12));
+  root.add(box(L.halfWidth * 2 - 0.14, 0.05, 0.36, dashMat, 0, 0.895, L.cowlZ - 0.14)); // the pad
+  const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, L.halfWidth * 2 - 0.14, 16), dashMat);
+  lip.rotation.z = Math.PI / 2; lip.position.set(0, 0.885, faceZ - 0.04); root.add(lip);
+  const facePlane = (w, h, mat, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    m.rotation.y = Math.PI; m.position.set(x, y, z); root.add(m); return m;
+  };
+  const burl = new THREE.MeshStandardMaterial({ map: burlTexture(), roughness: 0.25, metalness: 0.05 });
+  facePlane(L.halfWidth * 2 - 0.2, 0.13, burl, 0, 0.8, faceZ - 0.002);
+  // the instrument cluster in its hood, behind the wheel
+  root.add(box(0.5, 0.03, 0.08, dashMat, 0.37, 0.88, faceZ - 0.02)); // hood over the cluster
+  const cluster = createLcdCluster();
+  facePlane(0.46, 0.13, new THREE.MeshStandardMaterial({ map: cluster.texture, roughness: 0.3, emissive: 0xffffff, emissiveMap: cluster.texture, emissiveIntensity: 0.9 }), 0.37, 0.8, faceZ - 0.008);
+  // the centre stack: stereo over climate, in a silver bezel
+  root.add(box(0.27, 0.19, 0.02, chrome, -0.03, 0.775, faceZ - 0.006));
+  facePlane(0.25, 0.098, new THREE.MeshStandardMaterial({ map: radioTexture(), roughness: 0.35, metalness: 0.4 }), -0.03, 0.82, faceZ - 0.018);
+  facePlane(0.25, 0.073, new THREE.MeshStandardMaterial({ map: climateTexture(), roughness: 0.35, metalness: 0.4 }), -0.03, 0.73, faceZ - 0.018);
+  // vents: beside the cluster, by the stereo, and at the passenger's side
+  const vent = new THREE.MeshStandardMaterial({ map: ventTexture(), roughness: 0.6 });
+  for (const x of [0.66, 0.11, -0.66]) facePlane(0.09, 0.09, vent, x, 0.81, faceZ - 0.006);
+  // the glovebox, standing a little proud, with its vent above
+  root.add(box(0.42, 0.13, 0.03, dashMat, -0.42, 0.74, faceZ - 0.012));
+  root.add(box(0.06, 0.012, 0.012, chrome, -0.42, 0.79, faceZ - 0.03));
+  facePlane(0.1, 0.06, vent, -0.36, 0.84, faceZ - 0.006);
+  // the shifter on the console
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.3 }));
+  knob.position.set(0, 0.8, 0.06); root.add(knob);
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.009, 0.06, 8), chrome); stalk.position.set(0, 0.77, 0.06); root.add(stalk);
+  root.add(box(0.12, 0.012, 0.2, new THREE.MeshStandardMaterial({ color: 0x2a2621, roughness: 0.5 }), 0, 0.745, 0.05)); // the PRND21 plate
+  // plush seats: pillowed leather in fat horizontal rolls, like the car's own
+  const roll = (len, r, x, y, z, rx = 0) => {
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 14), leather);
+    m.rotation.z = Math.PI / 2; m.rotation.x = rx; m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; root.add(m); return m;
+  };
   for (const s of [1, -1]) { // front buckets
     const x = s * 0.37;
-    root.add(box(0.5, 0.12, 0.5, leather, x, 0.7, -0.12));
-    const back = box(0.5, 0.46, 0.13, leather, x, 0.93, -0.42);
-    back.rotation.x = -0.2; root.add(back);
-    root.add(box(0.26, 0.13, 0.09, leather, x, 1.22, -0.47)); // headrest
-    for (let k = 0; k < 4; k++) root.add(box(0.48, 0.008, 0.012, tanTrim, x, 0.765, -0.32 + k * 0.12)); // pleats
+    root.add(box(0.5, 0.08, 0.5, leather, x, 0.58, -0.12)); // the base
+    for (let k = 0; k < 4; k++) roll(0.4, 0.055, x, 0.655, -0.31 + k * 0.125); // the cushion's rolls
+    for (const sx of [1, -1]) roll(0.42, 0.045, x + sx * 0.23, 0.68, -0.12).rotation.set(Math.PI / 2, 0, 0); // bolsters
+    const back = new THREE.Group(); back.position.set(x, 0.66, -0.42); back.rotation.x = -0.2; root.add(back);
+    for (let k = 0; k < 5; k++) {
+      const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.4, 6, 14), leather);
+      m.rotation.z = Math.PI / 2; m.position.set(0, 0.07 + k * 0.1, 0); m.castShadow = true; back.add(m);
+    }
+    const hr = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.16, 6, 14), leather);
+    hr.rotation.z = Math.PI / 2; hr.position.set(0, 0.6, -0.015); back.add(hr); // headrest
   }
   root.add(box(0.2, 0.18, 0.6, leather, 0, 0.72, -0.05)); // console
-  root.add(box(1.4, 0.12, 0.45, leather, 0, 0.7, -1.0)); // rear bench
-  const rb = box(1.4, 0.34, 0.12, leather, 0, 0.88, -1.27); rb.rotation.x = -0.2; root.add(rb);
+  root.add(box(0.14, 0.04, 0.32, leather, 0, 0.72, 0.1)); // its raised front, round the shifter
+  root.add(box(1.4, 0.08, 0.45, leather, 0, 0.62, -1.0)); // rear bench
+  for (let k = 0; k < 3; k++) roll(1.28, 0.055, 0, 0.69, -1.15 + k * 0.13);
+  for (let k = 0; k < 3; k++) roll(1.28, 0.055, 0, 0.78 + k * 0.1, -1.27 - k * 0.02);
   for (const s of [1, -1]) root.add(box(0.06, 0.24, 1.9, tanTrim, s * (L.halfWidth - 0.08), 0.75, -0.33)); // door cards
 
   const wheelGroup = new THREE.Group();
-  wheelGroup.position.set(0.37, 0.92, 0.36);
+  wheelGroup.position.set(0.37, 0.79, 0.34);
   wheelGroup.rotation.x = 0.55; // top of the rim leaning back toward the driver
-  const rimT = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.016, 10, 40), leather);
+  // the tan two-spoke wheel: a big padded hub with the Pentastar, its spokes running down to the rim like a V
+  const wheelTan = new THREE.MeshStandardMaterial({ color: 0xc9ac7c, roughness: 0.55 });
+  const rimT = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.017, 12, 48), wheelTan);
   wheelGroup.add(rimT);
-  wheelGroup.add(box(0.34, 0.025, 0.02, leather, 0, 0, 0));
-  const hubW = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 16), leather);
-  hubW.rotation.x = Math.PI / 2; wheelGroup.add(hubW);
+  const pad = new THREE.Shape();
+  pad.moveTo(-0.075, 0.045); pad.lineTo(0.075, 0.045); pad.lineTo(0.055, -0.05); pad.lineTo(-0.055, -0.05); pad.closePath();
+  const padGeo = new THREE.ExtrudeGeometry(pad, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.012, bevelSegments: 3 });
+  padGeo.translate(0, 0, -0.035);
+  wheelGroup.add(new THREE.Mesh(padGeo, wheelTan));
+  for (const sx of [1, -1]) {
+    const spoke = box(0.032, 0.14, 0.02, wheelTan, sx * 0.075, -0.1, -0.012);
+    spoke.rotation.z = sx * 0.55; wheelGroup.add(spoke);
+    const line = box(0.006, 0.12, 0.003, new THREE.MeshStandardMaterial({ color: 0x8f7650 }), sx * 0.075, -0.1, -0.024);
+    line.rotation.z = sx * 0.55; wheelGroup.add(line);
+  }
+  const hubStar = pentastar(chrome); hubStar.scale.setScalar(0.42); hubStar.position.set(0, 0.0, -0.05); hubStar.rotation.y = Math.PI;
+  wheelGroup.add(hubStar);
   const column = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 8), leather);
   column.rotation.x = Math.PI / 2; column.position.z = 0.18; wheelGroup.add(column);
   root.add(wheelGroup);
 
   root.traverse((o) => { if (o.isMesh && o.material !== glass) o.castShadow = true; });
-  return { root, carState, steeringWheel: wheelGroup };
+  return { root, carState, steeringWheel: wheelGroup, cluster };
 }
 
 // A tyre with a wire wheel cover on its outer face. The tyre spins about x (the controller sets rotation.x).

@@ -508,7 +508,7 @@ function createTaxiGame({ scene, controllerManager, cameraSystem, tourGuide, toa
       root.updateMatrixWorld(true);
       const hip = new THREE.Vector3(); bones.Pelvis.getWorldPosition(hip);
       seat.worldToLocal(hip);
-      root.position.x -= hip.x; root.position.z -= hip.z; root.position.y += 0.74 - hip.y;
+      root.position.x -= hip.x; root.position.z -= hip.z; root.position.y += 0.66 - hip.y;
       seat.remove(standIn);
     }).catch((e) => console.warn('driver avatar', e));
   }
@@ -813,10 +813,12 @@ Return JSON: {"line": string, "mood": number 0-10, "replies": ["three short, var
     const c = car();
     if (!c || !(dt > 0)) return;
     seatDriver();
+    // the LCD dash: the speed, the revs and the gear
+    c.cluster?.update(Math.abs(c.speed) * 3.6, c.rpm || 850, c.gear < 0 ? 'R' : Math.abs(c.speed) < 0.2 && !inCar() ? 'P' : 'D');
     if (driver) driver.visible = inCar() && cameraSystem?.activePresetId !== 'pov';
     // (the on-foot you waits out of sight while you drive: he reappears beside the car when you get out)
-    const me = controllerManager.entities?.person?.mesh;
-    if (me) me.visible = !inCar();
+    const me = controllerManager.entities?.person;
+    if (me) { if (me.mesh) me.mesh.visible = !inCar(); for (const m of me.crowd?.meshes || []) m.visible = !inCar(); }
     const t = performance.now() / 1000;
     // waiting fares: keep three around the driver, drop far ones, wave, pulse the rings
     spawnTimer -= dt;
